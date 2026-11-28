@@ -82,7 +82,7 @@ object DiagnosticLog {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         try {
             val manager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-            val exits = manager.getHistoricalProcessExitReasons(appContext.packageName, null, 5)
+            val exits = manager.getHistoricalProcessExitReasons(appContext.packageName, 0, 5)
             exits.forEach { exit ->
                 val description = "Previous process exit: reason=${exit.reason}, status=${exit.status}, " +
                     "importance=${exit.importance}, timestamp=${exit.timestamp}, description=${exit.description}"
