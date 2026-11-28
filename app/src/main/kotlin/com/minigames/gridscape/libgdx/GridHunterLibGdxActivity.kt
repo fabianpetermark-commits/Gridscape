@@ -11,6 +11,8 @@ import com.minigames.gridscape.diagnostics.DiagnosticLog
 
 class GridHunterLibGdxActivity : AndroidApplication() {
 
+    private var libGdxInitialized = false
+
     companion object {
         fun createIntent(context: Context, difficulty: Difficulty): Intent =
             Intent(context, GridHunterLibGdxActivity::class.java)
@@ -36,6 +38,7 @@ class GridHunterLibGdxActivity : AndroidApplication() {
         try {
             DiagnosticLog.info("LibGDX Activity: calling initialize()")
             initialize(GridHunterLibGdxGame(difficulty) { finish() }, config)
+            libGdxInitialized = true
             DiagnosticLog.info("LibGDX Activity: initialize() returned")
         } catch (failure: Throwable) {
             DiagnosticLog.error("LibGDX Activity: initialize() threw", failure)
@@ -50,12 +53,20 @@ class GridHunterLibGdxActivity : AndroidApplication() {
 
     override fun onResume() {
         DiagnosticLog.info("LibGDX Activity onResume")
-        super.onResume()
+        if (libGdxInitialized) {
+            super.onResume()
+        } else {
+            DiagnosticLog.warn("LibGDX Activity onResume skipped: initialization did not complete")
+        }
     }
 
     override fun onPause() {
         DiagnosticLog.info("LibGDX Activity onPause")
-        super.onPause()
+        if (libGdxInitialized) {
+            super.onPause()
+        } else {
+            DiagnosticLog.warn("LibGDX Activity onPause skipped: initialization did not complete")
+        }
     }
 
     override fun onDestroy() {
