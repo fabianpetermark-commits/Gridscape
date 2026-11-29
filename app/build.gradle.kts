@@ -4,6 +4,8 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val gdxNatives by configurations.creating
+
 android {
     namespace = "com.minigames.gridscape"
     compileSdk = libs.versions.compileSdk.get().toInt()
@@ -51,6 +53,20 @@ android {
             it.useJUnitPlatform()
         }
     }
+
+    sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("generated/gdxJniLibs"))
+}
+
+val extractGdxNatives by tasks.registering(Copy::class) {
+    from({
+        gdxNatives.map { archive -> zipTree(archive) }
+    })
+    into(layout.buildDirectory.dir("generated/gdxJniLibs"))
+    include("**/*.so")
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(extractGdxNatives)
 }
 
 dependencies {
@@ -64,10 +80,10 @@ dependencies {
     // Isolated libGDX prototype host; Compose remains the production launcher.
     implementation("com.badlogicgames.gdx:gdx:1.13.1")
     implementation("com.badlogicgames.gdx:gdx-backend-android:1.13.1")
-    implementation("com.badlogicgames.gdx:gdx-platform:1.13.1:natives-arm64-v8a")
-    implementation("com.badlogicgames.gdx:gdx-platform:1.13.1:natives-armeabi-v7a")
-    implementation("com.badlogicgames.gdx:gdx-platform:1.13.1:natives-x86")
-    implementation("com.badlogicgames.gdx:gdx-platform:1.13.1:natives-x86_64")
+    gdxNatives("com.badlogicgames.gdx:gdx-platform:1.13.1:natives-arm64-v8a")
+    gdxNatives("com.badlogicgames.gdx:gdx-platform:1.13.1:natives-armeabi-v7a")
+    gdxNatives("com.badlogicgames.gdx:gdx-platform:1.13.1:natives-x86")
+    gdxNatives("com.badlogicgames.gdx:gdx-platform:1.13.1:natives-x86_64")
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
