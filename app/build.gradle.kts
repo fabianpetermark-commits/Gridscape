@@ -57,12 +57,32 @@ android {
     sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("generated/gdxJniLibs"))
 }
 
-val extractGdxNatives by tasks.registering(Copy::class) {
-    from({
-        gdxNatives.map { archive -> zipTree(archive) }
-    })
-    into(layout.buildDirectory.dir("generated/gdxJniLibs"))
-    include("**/*.so")
+val extractGdxNatives by tasks.registering {
+    val nativeArchives = gdxNatives
+    val outputDirectory = layout.buildDirectory.dir("generated/gdxJniLibs")
+    inputs.files(nativeArchives)
+    outputs.dir(outputDirectory)
+
+    doLast {
+        val abiByClassifier = mapOf(
+            "natives-arm64-v8a" to "arm64-v8a",
+            "natives-armeabi-v7a" to "armeabi-v7a",
+            "natives-x86" to "x86",
+            "natives-x86_64" to "x86_64",
+        )
+        val destinationRoot = outputDirectory.get().asFile
+        nativeArchives.files.forEach { archive ->
+            val abi = abiByClassifier.entries
+                .firstOrNull { archive.name.contains(it.key) }
+                ?.value
+                ?: error("Unknown libGDX native archive: ${archive.name}")
+            project.copy {
+                from(project.zipTree(archive))
+                include("*.so")
+                into(destinationRoot.resolve(abi))
+            }
+        }
+    }
 }
 
 tasks.named("preBuild").configure {
