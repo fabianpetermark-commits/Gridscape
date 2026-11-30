@@ -102,7 +102,7 @@ private class GridHunterPrototypeScreen(
     private var radialEndY = 0f
     private val radialRadius = 104f
     private val radialThreshold = 34f
-    private val worldCellSize = 64f
+    private var worldCellSize = 64f
 
     // -------------------------------------------------------------------------
     // show() — called by libGDX once the GL context is ready.
@@ -271,8 +271,11 @@ private class GridHunterPrototypeScreen(
         val width = Gdx.graphics.width.toFloat()
         val height = Gdx.graphics.height.toFloat()
         camera.setToOrtho(false, width, height)
+        worldCellSize = minOf(width / 12f, height / 16f).coerceIn(48f, 120f)
         val worldWidth = snapshot.bounds.width * worldCellSize
         val worldHeight = snapshot.bounds.height * worldCellSize
+        val boardWidth = worldWidth
+        val boardHeight = worldHeight
         val playerWorldX = (snapshot.player.position.x + 0.5f) * worldCellSize
         val playerWorldY = (snapshot.bounds.height - snapshot.player.position.y - 0.5f) * worldCellSize
         val halfW = width / 2f
@@ -291,7 +294,7 @@ private class GridHunterPrototypeScreen(
         shapes.projectionMatrix = camera.combined
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         shapes.color = Color(0.045f, 0.065f, 0.1f, 1f)
-        shapes.rect(boardLeft, boardBottom, boardSize, boardSize)
+        shapes.rect(boardLeft, boardBottom, boardWidth, boardHeight)
         snapshot.obstacles.forEach { drawCell(it, obstacle, 0.1f) }
         drawCell(snapshot.exitPosition, green, 0.18f)
         snapshot.enemies.forEach { enemy ->
@@ -304,14 +307,14 @@ private class GridHunterPrototypeScreen(
         shapes.color = gridLine
         for (index in 0..snapshot.bounds.width) {
             val x = boardLeft + index * cell
-            shapes.line(x, boardBottom, x, boardBottom + boardSize)
+            shapes.line(x, boardBottom, x, boardBottom + boardHeight)
         }
         for (index in 0..snapshot.bounds.height) {
             val y = boardBottom + index * cell
-            shapes.line(boardLeft, y, boardLeft + boardSize, y)
+            shapes.line(boardLeft, y, boardLeft + boardWidth, y)
         }
         shapes.color = cyan
-        shapes.rect(boardLeft, boardBottom, boardSize, boardSize)
+        shapes.rect(boardLeft, boardBottom, boardWidth, boardHeight)
         shapes.end()
 
         batch.projectionMatrix = uiCamera.combined
@@ -506,7 +509,7 @@ private class GridHunterPrototypeScreen(
     private fun drawCell(point: GridPoint, color: Color, insetRatio: Float) {
         val inset = cell * insetRatio
         val x = boardLeft + point.x * cell + inset
-        val y = boardBottom + (Gdx.graphics.height - (point.y + 1) * cell) + inset
+        val y = boardBottom + (((state?.bounds?.height ?: 32) - point.y - 1) * cell) + inset
         shapes.color = color
         shapes.rect(x, y, cell - inset * 2f, cell - inset * 2f)
     }
