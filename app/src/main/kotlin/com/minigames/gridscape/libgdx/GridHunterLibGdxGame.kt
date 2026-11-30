@@ -60,7 +60,7 @@ private class GridHunterPrototypeScreen(
     // -------------------------------------------------------------------------
     private val session = GameSession(
         engine = GridHunterEngine(),
-        initialConfig = GridHunterConfig.forDifficulty(difficulty).copy(bounds = com.minigames.core.models.GridBounds(32, 32)),
+        initialConfig = GridHunterConfig.forDifficulty(difficulty).copy(bounds = com.minigames.core.models.GridBounds(48, 48)),
     )
     private var state: GridHunterState? = session.state.value
 
@@ -329,7 +329,7 @@ private class GridHunterPrototypeScreen(
             GamePhase.PLAYING -> "SWIPE TO MOVE"
             else -> "GRID HUNTER"
         }
-        font.draw(batch, hint, 20f, boardBottom - 28f)
+        font.draw(batch, hint, 20f, 92f)
         batch.end()
         if (snapshot.phase == GamePhase.PLAYING) {
             drawButtonLabel("Ⅱ  PAUSE", pauseButtonBounds(), cyan)
