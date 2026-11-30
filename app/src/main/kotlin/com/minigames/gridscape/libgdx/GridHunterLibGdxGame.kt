@@ -348,7 +348,7 @@ private class GridHunterPrototypeScreen(
     }
 
     private fun gameConfig() = GridHunterConfig.forDifficulty(difficulty)
-        .copy(bounds = com.minigames.core.models.GridBounds(32, 32))
+        .copy(bounds = com.minigames.core.models.GridBounds(48, 48))
 
     private fun radialCenter(): Pair<Float, Float> {
         val width = Gdx.graphics.width.toFloat()
