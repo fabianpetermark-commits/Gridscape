@@ -4,6 +4,8 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val gdxNatives by configurations.creating
+
 android {
     namespace = "com.minigames.gridscape"
     compileSdk = libs.versions.compileSdk.get().toInt()
@@ -45,6 +47,46 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+
+    testOptions {
+        unitTests.all {
+            it.useJUnitPlatform()
+        }
+    }
+
+    sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("generated/gdxJniLibs"))
+}
+
+val extractGdxNatives by tasks.registering {
+    val nativeArchives = gdxNatives
+    val outputDirectory = layout.buildDirectory.dir("generated/gdxJniLibs")
+    inputs.files(nativeArchives)
+    outputs.dir(outputDirectory)
+
+    doLast {
+        val abiByClassifier = mapOf(
+            "natives-arm64-v8a" to "arm64-v8a",
+            "natives-armeabi-v7a" to "armeabi-v7a",
+            "natives-x86" to "x86",
+            "natives-x86_64" to "x86_64",
+        )
+        val destinationRoot = outputDirectory.get().asFile
+        nativeArchives.files.forEach { archive ->
+            val abi = abiByClassifier.entries
+                .firstOrNull { archive.name.contains(it.key) }
+                ?.value
+                ?: error("Unknown libGDX native archive: ${archive.name}")
+            project.copy {
+                from(project.zipTree(archive))
+                include("*.so")
+                into(destinationRoot.resolve(abi))
+            }
+        }
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(extractGdxNatives)
 }
 
 dependencies {
@@ -55,6 +97,14 @@ dependencies {
     implementation(project(":core:storage"))
     implementation(project(":games:grid-hunter"))
 
+    // Isolated libGDX prototype host; Compose remains the production launcher.
+    implementation("com.badlogicgames.gdx:gdx:1.13.1")
+    implementation("com.badlogicgames.gdx:gdx-backend-android:1.13.1")
+    gdxNatives("com.badlogicgames.gdx:gdx-platform:1.13.1:natives-arm64-v8a")
+    gdxNatives("com.badlogicgames.gdx:gdx-platform:1.13.1:natives-armeabi-v7a")
+    gdxNatives("com.badlogicgames.gdx:gdx-platform:1.13.1:natives-x86")
+    gdxNatives("com.badlogicgames.gdx:gdx-platform:1.13.1:natives-x86_64")
+
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.graphics)
@@ -63,4 +113,7 @@ dependencies {
     implementation(libs.compose.material.icons.extended)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
+
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.platform.launcher)
 }
