@@ -60,7 +60,7 @@ private class GridHunterPrototypeScreen(
     // -------------------------------------------------------------------------
     private val session = GameSession(
         engine = GridHunterEngine(),
-        initialConfig = GridHunterConfig.forDifficulty(difficulty),
+        initialConfig = GridHunterConfig.forDifficulty(difficulty).copy(bounds = com.minigames.core.models.GridBounds(32, 32)),
     )
     private var state: GridHunterState? = session.state.value
 
@@ -75,6 +75,7 @@ private class GridHunterPrototypeScreen(
     // crash because OpenGL is not yet initialised at that point.
     // -------------------------------------------------------------------------
     private lateinit var camera: OrthographicCamera
+    private lateinit var uiCamera: OrthographicCamera
     private lateinit var shapes: ShapeRenderer
     private lateinit var batch: SpriteBatch
     private lateinit var font: BitmapFont
@@ -93,6 +94,15 @@ private class GridHunterPrototypeScreen(
     private var cell = 0f
     private var touchStartX = 0f
     private var touchStartY = 0f
+    private var activePointer = -1
+    private var radialPointer = -1
+    private var radialStartX = 0f
+    private var radialStartY = 0f
+    private var radialEndX = 0f
+    private var radialEndY = 0f
+    private val radialRadius = 104f
+    private val radialThreshold = 34f
+    private val worldCellSize = 64f
 
     // -------------------------------------------------------------------------
     // show() — called by libGDX once the GL context is ready.
@@ -104,6 +114,7 @@ private class GridHunterPrototypeScreen(
         // Create GL resources only now that the context is guaranteed to be ready.
         DiagnosticLog.info("GL init: creating OrthographicCamera")
         camera = OrthographicCamera()
+        uiCamera = OrthographicCamera()
         DiagnosticLog.info("GL init: creating ShapeRenderer")
         shapes = ShapeRenderer()
         DiagnosticLog.info("GL init: creating SpriteBatch")
@@ -144,23 +155,66 @@ private class GridHunterPrototypeScreen(
         DiagnosticLog.info("Registering libGDX input processor")
         Gdx.input.inputProcessor = object : InputAdapter() {
             override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
+                if (activePointer != -1) return true
+                activePointer = pointer
                 touchStartX = screenX.toFloat()
                 touchStartY = screenY.toFloat()
+                val height = Gdx.graphics.height.toFloat()
+                val uiY = height - screenY.toFloat()
+                val radialCenter = radialCenter()
+                val inRadialArea = screenX.toFloat() >= radialCenter.first - radialRadius * 1.35f &&
+                    screenX.toFloat() <= radialCenter.first + radialRadius * 1.35f &&
+                    uiY >= radialCenter.second - radialRadius * 1.35f &&
+                    uiY <= radialCenter.second + radialRadius * 1.35f
+                if (inRadialArea) {
+                    radialPointer = pointer
+                    radialStartX = radialCenter.first
+                    radialStartY = radialCenter.second
+                    radialEndX = radialStartX
+                    radialEndY = radialStartY
+                }
+                return true
+            }
+
+            override fun touchDragged(screenX: Int, screenY: Int, pointer: Int): Boolean {
+                if (pointer == radialPointer) {
+                    radialEndX = screenX.toFloat()
+                    radialEndY = Gdx.graphics.height - screenY.toFloat()
+                }
                 return true
             }
 
             override fun touchUp(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
+                if (pointer != activePointer) return true
+                activePointer = -1
                 val dx = screenX - touchStartX
                 val dy = touchStartY - screenY
+                val snapshot = state ?: return true
+                val uiY = Gdx.graphics.height - screenY.toFloat()
+
+                if (pointer == radialPointer) {
+                    radialPointer = -1
+                    val rx = screenX - radialStartX
+                    val ry = (Gdx.graphics.height - screenY.toFloat()) - radialStartY
+                    if (snapshot.phase == GamePhase.READY || snapshot.phase == GamePhase.PLAYING) {
+                        if (rx * rx + ry * ry >= radialThreshold * radialThreshold) {
+                            val direction = if (kotlin.math.abs(rx) >= kotlin.math.abs(ry)) {
+                                if (rx > 0f) Direction.RIGHT else Direction.LEFT
+                            } else {
+                                if (ry > 0f) Direction.UP else Direction.DOWN
+                            }
+                            if (snapshot.phase == GamePhase.READY) session.start()
+                            session.dispatchCommand(GridHunterCommand.Move(direction))
+                        }
+                    }
+                    return true
+                }
+
                 val swipeThreshold = 24f
                 val isSwipe = dx * dx + dy * dy >= swipeThreshold * swipeThreshold
-                val snapshot = state ?: return true
-
-                // UI taps are handled before board gestures so controls never move the player.
                 if (!isSwipe) {
-                    val worldY = Gdx.graphics.height - screenY.toFloat()
                     if (snapshot.phase == GamePhase.PLAYING && isInside(
-                            screenX.toFloat(), worldY, pauseButtonBounds()
+                            screenX.toFloat(), uiY, pauseButtonBounds()
                         )
                     ) {
                         session.pause()
@@ -168,18 +222,18 @@ private class GridHunterPrototypeScreen(
                     }
                     if (snapshot.phase == GamePhase.PAUSED) {
                         when {
-                            isInside(screenX.toFloat(), worldY, primaryButtonBounds()) -> session.resume()
-                            isInside(screenX.toFloat(), worldY, secondaryButtonBounds()) ->
-                                session.reset(GridHunterConfig.forDifficulty(difficulty))
-                            isInside(screenX.toFloat(), worldY, tertiaryButtonBounds()) -> onExit()
+                            isInside(screenX.toFloat(), uiY, primaryButtonBounds()) -> session.resume()
+                            isInside(screenX.toFloat(), uiY, secondaryButtonBounds()) ->
+                                session.reset(gameConfig())
+                            isInside(screenX.toFloat(), uiY, tertiaryButtonBounds()) -> onExit()
                         }
                         return true
                     }
                     if (snapshot.phase == GamePhase.GAME_OVER || snapshot.phase == GamePhase.VICTORY) {
                         when {
-                            isInside(screenX.toFloat(), worldY, primaryButtonBounds()) ->
-                                session.reset(GridHunterConfig.forDifficulty(difficulty))
-                            isInside(screenX.toFloat(), worldY, secondaryButtonBounds()) -> onExit()
+                            isInside(screenX.toFloat(), uiY, primaryButtonBounds()) ->
+                                session.reset(gameConfig())
+                            isInside(screenX.toFloat(), uiY, secondaryButtonBounds()) -> onExit()
                         }
                         return true
                     }
@@ -187,10 +241,7 @@ private class GridHunterPrototypeScreen(
                     return true
                 }
 
-                if (snapshot.phase != GamePhase.READY && snapshot.phase != GamePhase.PLAYING) {
-                    return true
-                }
-
+                if (snapshot.phase != GamePhase.READY && snapshot.phase != GamePhase.PLAYING) return true
                 val direction = if (kotlin.math.abs(dx) > kotlin.math.abs(dy)) {
                     if (dx > 0f) Direction.RIGHT else Direction.LEFT
                 } else {
@@ -217,15 +268,25 @@ private class GridHunterPrototypeScreen(
         val snapshot = state ?: return
         Gdx.gl.glClearColor(background.r, background.g, background.b, 1f)
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
-        camera.setToOrtho(false, Gdx.graphics.width.toFloat(), Gdx.graphics.height.toFloat())
-        camera.update()
-
         val width = Gdx.graphics.width.toFloat()
         val height = Gdx.graphics.height.toFloat()
-        val boardSize = minOf(width - 40f, height - 230f).coerceAtLeast(160f)
-        cell = boardSize / snapshot.bounds.width
-        boardLeft = (width - boardSize) / 2f
-        boardBottom = (height - boardSize) / 2f - 10f
+        camera.setToOrtho(false, width, height)
+        val worldWidth = snapshot.bounds.width * worldCellSize
+        val worldHeight = snapshot.bounds.height * worldCellSize
+        val playerWorldX = (snapshot.player.position.x + 0.5f) * worldCellSize
+        val playerWorldY = (snapshot.bounds.height - snapshot.player.position.y - 0.5f) * worldCellSize
+        val halfW = width / 2f
+        val halfH = height / 2f
+        camera.position.set(
+            playerWorldX.coerceIn(minOf(halfW, worldWidth / 2f), maxOf(halfW, worldWidth - halfW)),
+            playerWorldY.coerceIn(minOf(halfH, worldHeight / 2f), maxOf(halfH, worldHeight - halfH)),
+            0f
+        )
+        camera.update()
+        uiCamera.setToOrtho(false, width, height)
+        cell = worldCellSize
+        boardLeft = 0f
+        boardBottom = 0f
 
         shapes.projectionMatrix = camera.combined
         shapes.begin(ShapeRenderer.ShapeType.Filled)
@@ -253,7 +314,7 @@ private class GridHunterPrototypeScreen(
         shapes.rect(boardLeft, boardBottom, boardSize, boardSize)
         shapes.end()
 
-        batch.projectionMatrix = camera.combined
+        batch.projectionMatrix = uiCamera.combined
         batch.begin()
         font.color = Color.WHITE
         font.data.setScale(1.25f)
@@ -270,6 +331,10 @@ private class GridHunterPrototypeScreen(
         if (snapshot.phase == GamePhase.PLAYING) {
             drawButtonLabel("Ⅱ  PAUSE", pauseButtonBounds(), cyan)
         }
+        drawRadialController(snapshot.phase)
+        if (snapshot.config.difficulty == Difficulty.EASY || snapshot.config.difficulty == Difficulty.MEDIUM) {
+            drawExitDirectionHint(snapshot)
+        }
 
         if (snapshot.phase == GamePhase.PAUSED ||
             snapshot.phase == GamePhase.GAME_OVER ||
@@ -277,6 +342,62 @@ private class GridHunterPrototypeScreen(
         ) {
             drawPhaseOverlay(snapshot.phase, width, height)
         }
+    }
+
+    private fun gameConfig() = GridHunterConfig.forDifficulty(difficulty)
+        .copy(bounds = com.minigames.core.models.GridBounds(32, 32))
+
+    private fun radialCenter(): Pair<Float, Float> {
+        val width = Gdx.graphics.width.toFloat()
+        val height = Gdx.graphics.height.toFloat()
+        return (width - 142f) to (height * 0.28f)
+    }
+
+    private fun drawRadialController(phase: GamePhase) {
+        if (phase != GamePhase.READY && phase != GamePhase.PLAYING) return
+        val (cx, cy) = radialCenter()
+        shapes.projectionMatrix = uiCamera.combined
+        shapes.begin(ShapeRenderer.ShapeType.Filled)
+        shapes.color = Color(0.02f, 0.12f, 0.18f, 0.62f)
+        shapes.circle(cx, cy, radialRadius)
+        shapes.color = Color(0f, 0.86f, 0.96f, 0.75f)
+        shapes.circle(cx, cy, 5f)
+        shapes.end()
+        shapes.begin(ShapeRenderer.ShapeType.Line)
+        shapes.color = Color(0.25f, 0.88f, 1f, 0.7f)
+        shapes.circle(cx, cy, radialRadius)
+        shapes.line(cx - 58f, cy, cx + 58f, cy)
+        shapes.line(cx, cy - 58f, cx, cy + 58f)
+        shapes.end()
+        batch.projectionMatrix = uiCamera.combined
+        batch.begin()
+        font.color = Color(0.72f, 0.92f, 1f, 0.9f)
+        font.data.setScale(1.15f)
+        font.draw(batch, "↑", cx - 5f, cy + 72f)
+        font.draw(batch, "↓", cx - 5f, cy - 60f)
+        font.draw(batch, "←", cx - 72f, cy + 5f)
+        font.draw(batch, "→", cx + 60f, cy + 5f)
+        batch.end()
+    }
+
+    private fun drawExitDirectionHint(snapshot: GridHunterState) {
+        val dx = snapshot.exitPosition.x - snapshot.player.position.x
+        val dy = snapshot.exitPosition.y - snapshot.player.position.y
+        val distance = kotlin.math.abs(dx) + kotlin.math.abs(dy)
+        val alpha = if (snapshot.config.difficulty == Difficulty.EASY) 0.72f else 0.32f
+        val pulse = 0.72f + 0.28f * kotlin.math.sin(snapshot.elapsedPlayTimeMs / 260.0).toFloat()
+        val label = when {
+            kotlin.math.abs(dx) > kotlin.math.abs(dy) && dx > 0 -> "EXIT  →"
+            kotlin.math.abs(dx) > kotlin.math.abs(dy) -> "←  EXIT"
+            dy > 0 -> "EXIT  ↓"
+            else -> "EXIT  ↑"
+        }
+        batch.projectionMatrix = uiCamera.combined
+        batch.begin()
+        font.color = Color(0.35f, 1f, 0.62f, alpha * pulse)
+        font.data.setScale(if (distance < 5) 1.2f else 0.95f)
+        font.draw(batch, label, 22f, Gdx.graphics.height * 0.48f)
+        batch.end()
     }
 
     private data class UiBounds(val x: Float, val y: Float, val width: Float, val height: Float)
@@ -314,12 +435,12 @@ private class GridHunterPrototypeScreen(
             y >= bounds.y && y <= bounds.y + bounds.height
 
     private fun drawButtonLabel(label: String, bounds: UiBounds, color: Color) {
-        shapes.projectionMatrix = camera.combined
+        shapes.projectionMatrix = uiCamera.combined
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         shapes.color = color.cpy().also { it.a = 0.18f }
         shapes.rect(bounds.x, bounds.y, bounds.width, bounds.height)
         shapes.end()
-        batch.projectionMatrix = camera.combined
+        batch.projectionMatrix = uiCamera.combined
         batch.begin()
         font.color = color
         font.data.setScale(1f)
@@ -333,7 +454,7 @@ private class GridHunterPrototypeScreen(
         val panelHeight = if (phase == GamePhase.PAUSED) 252f else 196f
         val panelX = (width - panelWidth) / 2f
         val panelY = (height - panelHeight) / 2f
-        shapes.projectionMatrix = camera.combined
+        shapes.projectionMatrix = uiCamera.combined
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         shapes.color = Color(0.008f, 0.016f, 0.03f, 0.94f)
         shapes.rect(panelX, panelY, panelWidth, panelHeight)
@@ -345,7 +466,7 @@ private class GridHunterPrototypeScreen(
         shapes.rect(panelX, panelY + panelHeight - 3f, panelWidth, 3f)
         shapes.end()
 
-        batch.projectionMatrix = camera.combined
+        batch.projectionMatrix = uiCamera.combined
         batch.begin()
         font.color = when (phase) {
             GamePhase.PAUSED -> amber
@@ -385,7 +506,7 @@ private class GridHunterPrototypeScreen(
     private fun drawCell(point: GridPoint, color: Color, insetRatio: Float) {
         val inset = cell * insetRatio
         val x = boardLeft + point.x * cell + inset
-        val y = boardBottom + (7 - point.y) * cell + inset
+        val y = boardBottom + (Gdx.graphics.height - (point.y + 1) * cell) + inset
         shapes.color = color
         shapes.rect(x, y, cell - inset * 2f, cell - inset * 2f)
     }
