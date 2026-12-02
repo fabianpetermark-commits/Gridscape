@@ -342,8 +342,8 @@ private class GridHunterPrototypeScreen(
         font.data.setScale(0.9f * uiScale)
         font.draw(batch, "MOVES ${snapshot.moveCount}     EXITS ${snapshot.exitsReached}", hudLeft, height - hudTop - 26f * uiScale)
         val hint = when (snapshot.phase) {
-            GamePhase.READY -> "SWIPE TO START"
-            GamePhase.PLAYING -> "SWIPE TO MOVE"
+            GamePhase.READY -> "DRAG THE RADIAL CONTROL TO START"
+            GamePhase.PLAYING -> "DRAG TO MOVE  ·  SWIPE ALSO WORKS"
             else -> "GRID HUNTER"
         }
         font.draw(batch, hint, maxOf(20f * uiScale, Gdx.graphics.safeInsetLeft + 20f * uiScale),
@@ -388,7 +388,7 @@ private class GridHunterPrototypeScreen(
         shapes.color = Color(0.02f, 0.12f, 0.18f, 0.62f * radialAlpha)
         shapes.circle(cx, cy, radialRadius)
         shapes.color = Color(0f, 0.86f, 0.96f, 0.75f * radialAlpha)
-        shapes.circle(cx, cy, 5f)
+        shapes.circle(cx, cy, 5f * uiScale)
         shapes.end()
         shapes.begin(ShapeRenderer.ShapeType.Line)
         shapes.color = Color(0.25f, 0.88f, 1f, 0.7f * radialAlpha)
@@ -397,6 +397,13 @@ private class GridHunterPrototypeScreen(
         val axis = 58f * controlScale
         shapes.line(cx - axis, cy, cx + axis, cy)
         shapes.line(cx, cy - axis, cx, cy + axis)
+        if (radialPointer != -1) {
+            val dragX = radialEndX
+            val dragY = radialEndY
+            shapes.color = Color(0.55f, 1f, 1f, 0.95f * radialAlpha)
+            shapes.line(cx, cy, dragX, dragY)
+            shapes.circle(dragX, dragY, 11f * controlScale)
+        }
         shapes.end()
         batch.projectionMatrix = uiCamera.combined
         batch.begin()
