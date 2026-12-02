@@ -17,6 +17,8 @@ import com.minigames.core.models.Difficulty
 import com.minigames.core.models.Direction
 import com.minigames.core.models.GamePhase
 import com.minigames.core.models.GridPoint
+import com.minigames.core.storage.RadialControllerSide
+import com.minigames.core.storage.RadialControllerSize
 import com.minigames.games.gridhunter.logic.EnemyRole
 import com.minigames.games.gridhunter.logic.GridHunterCommand
 import com.minigames.games.gridhunter.logic.GridHunterConfig
@@ -34,12 +36,15 @@ private const val TAG = "GridHunterLibGdx"
 
 class GridHunterLibGdxGame(
     private val difficulty: Difficulty,
+    private val radialSide: RadialControllerSide,
+    private val radialSize: RadialControllerSize,
+    private val radialOpacity: Float,
     private val onExit: () -> Unit,
 ) : Game() {
 
     override fun create() {
         DiagnosticLog.info("libGDX Game.create entered; difficulty=$difficulty")
-        setScreen(GridHunterPrototypeScreen(difficulty, onExit))
+        setScreen(GridHunterPrototypeScreen(difficulty, radialSide, radialSize, radialOpacity, onExit))
         DiagnosticLog.info("libGDX Game.create completed; screen installed")
     }
 
@@ -51,6 +56,9 @@ class GridHunterLibGdxGame(
 
 private class GridHunterPrototypeScreen(
     private val difficulty: Difficulty,
+    private val radialSide: RadialControllerSide,
+    radialSize: RadialControllerSize,
+    radialOpacity: Float,
     private val onExit: () -> Unit,
 ) : ScreenAdapter() {
 
@@ -100,8 +108,9 @@ private class GridHunterPrototypeScreen(
     private var radialStartY = 0f
     private var radialEndX = 0f
     private var radialEndY = 0f
-    private val radialRadius = 104f
-    private val radialThreshold = 34f
+    private val radialRadius = 104f * radialSize.radiusScale
+    private val radialAlpha = radialOpacity.coerceIn(0.25f, 1f)
+    private val radialThreshold = 34f * radialSize.radiusScale
     private var worldCellSize = 64f
 
     // -------------------------------------------------------------------------
@@ -353,7 +362,9 @@ private class GridHunterPrototypeScreen(
     private fun radialCenter(): Pair<Float, Float> {
         val width = Gdx.graphics.width.toFloat()
         val height = Gdx.graphics.height.toFloat()
-        return (width - 142f) to (height * 0.28f)
+        val edgeInset = radialRadius + 38f
+        val centerX = if (radialSide == RadialControllerSide.LEFT) edgeInset else width - edgeInset
+        return centerX.coerceIn(radialRadius, width - radialRadius) to (height * 0.28f)
     }
 
     private fun drawRadialController(phase: GamePhase) {
@@ -361,20 +372,20 @@ private class GridHunterPrototypeScreen(
         val (cx, cy) = radialCenter()
         shapes.projectionMatrix = uiCamera.combined
         shapes.begin(ShapeRenderer.ShapeType.Filled)
-        shapes.color = Color(0.02f, 0.12f, 0.18f, 0.62f)
+        shapes.color = Color(0.02f, 0.12f, 0.18f, 0.62f * radialAlpha)
         shapes.circle(cx, cy, radialRadius)
-        shapes.color = Color(0f, 0.86f, 0.96f, 0.75f)
+        shapes.color = Color(0f, 0.86f, 0.96f, 0.75f * radialAlpha)
         shapes.circle(cx, cy, 5f)
         shapes.end()
         shapes.begin(ShapeRenderer.ShapeType.Line)
-        shapes.color = Color(0.25f, 0.88f, 1f, 0.7f)
+        shapes.color = Color(0.25f, 0.88f, 1f, 0.7f * radialAlpha)
         shapes.circle(cx, cy, radialRadius)
         shapes.line(cx - 58f, cy, cx + 58f, cy)
         shapes.line(cx, cy - 58f, cx, cy + 58f)
         shapes.end()
         batch.projectionMatrix = uiCamera.combined
         batch.begin()
-        font.color = Color(0.72f, 0.92f, 1f, 0.9f)
+        font.color = Color(0.72f, 0.92f, 1f, 0.9f * radialAlpha)
         font.data.setScale(1.15f)
         font.draw(batch, "↑", cx - 5f, cy + 72f)
         font.draw(batch, "↓", cx - 5f, cy - 60f)
