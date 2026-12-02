@@ -562,7 +562,7 @@ private class GridHunterPrototypeScreen(
             GamePhase.GAME_OVER -> "The hunters caught you"
             else -> "Exit reached"
         }
-        font.draw(batch, subtitle, panelX + 24f * uiScale, panelY + panelHeight - 72f * uiScale)
+        font.draw(batch, subtitle, panelX + 24f * uiScale, panelY + panelHeight - 100f * uiScale)
         batch.end()
 
         drawButtonLabel(
