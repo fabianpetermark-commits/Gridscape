@@ -346,8 +346,16 @@ private class GridHunterPrototypeScreen(
             GamePhase.PLAYING -> "DRAG TO MOVE  ·  SWIPE ALSO WORKS"
             else -> "GRID HUNTER"
         }
-        font.draw(batch, hint, maxOf(20f * uiScale, Gdx.graphics.safeInsetLeft + 20f * uiScale),
-            maxOf(92f * uiScale, Gdx.graphics.safeInsetBottom + 92f * uiScale))
+        val hintY = maxOf(
+            Gdx.graphics.safeInsetBottom + 24f * uiScale,
+            radialCenter().second + radialRadius + 24f * uiScale
+        ).coerceAtMost(height - Gdx.graphics.safeInsetTop - 24f * uiScale)
+        font.draw(
+            batch,
+            hint,
+            maxOf(20f * uiScale, Gdx.graphics.safeInsetLeft + 20f * uiScale),
+            hintY
+        )
         batch.end()
         if (snapshot.phase == GamePhase.PLAYING) {
             drawButtonLabel("Ⅱ  PAUSE", pauseButtonBounds(), cyan)
@@ -372,12 +380,26 @@ private class GridHunterPrototypeScreen(
         val width = Gdx.graphics.width.toFloat()
         val height = Gdx.graphics.height.toFloat()
         val edgeInset = radialRadius + 38f * uiScale
-        val centerX = if (radialSide == RadialControllerSide.LEFT) {
+        val safeLeft = Gdx.graphics.safeInsetLeft + radialRadius
+        val safeRight = width - Gdx.graphics.safeInsetRight - radialRadius
+        val preferredX = if (radialSide == RadialControllerSide.LEFT) {
             maxOf(edgeInset, Gdx.graphics.safeInsetLeft + edgeInset)
         } else {
             width - maxOf(edgeInset, Gdx.graphics.safeInsetRight + edgeInset)
         }
-        return centerX.coerceIn(radialRadius, width - radialRadius) to (height * 0.28f)
+        val centerX = if (safeLeft <= safeRight) {
+            preferredX.coerceIn(safeLeft, safeRight)
+        } else {
+            width / 2f
+        }
+        val safeBottom = Gdx.graphics.safeInsetBottom + radialRadius
+        val safeTop = height - Gdx.graphics.safeInsetTop - radialRadius
+        val centerY = if (safeBottom <= safeTop) {
+            (height * 0.28f).coerceIn(safeBottom, safeTop)
+        } else {
+            height / 2f
+        }
+        return centerX to centerY
     }
 
     private fun drawRadialController(phase: GamePhase) {
