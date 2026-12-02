@@ -588,9 +588,7 @@ private class GridHunterPrototypeScreen(
         insetRatio: Float,
         boardHeight: Int,
     ) {
-        if (point.x !in 0 until (state?.bounds?.width ?: 0) ||
-            point.y !in 0 until boardHeight
-        ) return
+        if (point.x < 0 || point.y !in 0 until boardHeight) return
         val inset = cell * insetRatio
         val x = boardLeft + point.x * cell + inset
         val y = boardBottom + ((boardHeight - point.y - 1) * cell) + inset
