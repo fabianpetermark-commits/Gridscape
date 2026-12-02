@@ -336,15 +336,18 @@ private class GridHunterPrototypeScreen(
         batch.begin()
         font.color = Color.WHITE
         font.data.setScale(1.25f * uiScale)
-        font.draw(batch, "GRID HUNTER  ·  ${snapshot.config.difficulty}", 20f * uiScale, height - 28f * uiScale)
+        val hudLeft = maxOf(20f * uiScale, Gdx.graphics.safeInsetLeft + 20f * uiScale)
+        val hudTop = maxOf(28f * uiScale, Gdx.graphics.safeInsetTop + 28f * uiScale)
+        font.draw(batch, "GRID HUNTER  ·  ${snapshot.config.difficulty}", hudLeft, height - hudTop)
         font.data.setScale(0.9f * uiScale)
-        font.draw(batch, "MOVES ${snapshot.moveCount}     EXITS ${snapshot.exitsReached}", 20f * uiScale, height - 54f * uiScale)
+        font.draw(batch, "MOVES ${snapshot.moveCount}     EXITS ${snapshot.exitsReached}", hudLeft, height - hudTop - 26f * uiScale)
         val hint = when (snapshot.phase) {
             GamePhase.READY -> "SWIPE TO START"
             GamePhase.PLAYING -> "SWIPE TO MOVE"
             else -> "GRID HUNTER"
         }
-        font.draw(batch, hint, 20f * uiScale, 92f * uiScale)
+        font.draw(batch, hint, maxOf(20f * uiScale, Gdx.graphics.safeInsetLeft + 20f * uiScale),
+            maxOf(92f * uiScale, Gdx.graphics.safeInsetBottom + 92f * uiScale))
         batch.end()
         if (snapshot.phase == GamePhase.PLAYING) {
             drawButtonLabel("Ⅱ  PAUSE", pauseButtonBounds(), cyan)
@@ -369,7 +372,11 @@ private class GridHunterPrototypeScreen(
         val width = Gdx.graphics.width.toFloat()
         val height = Gdx.graphics.height.toFloat()
         val edgeInset = radialRadius + 38f * uiScale
-        val centerX = if (radialSide == RadialControllerSide.LEFT) edgeInset else width - edgeInset
+        val centerX = if (radialSide == RadialControllerSide.LEFT) {
+            maxOf(edgeInset, Gdx.graphics.safeInsetLeft + edgeInset)
+        } else {
+            width - maxOf(edgeInset, Gdx.graphics.safeInsetRight + edgeInset)
+        }
         return centerX.coerceIn(radialRadius, width - radialRadius) to (height * 0.28f)
     }
 
@@ -430,8 +437,8 @@ private class GridHunterPrototypeScreen(
     private data class UiBounds(val x: Float, val y: Float, val width: Float, val height: Float)
 
     private fun pauseButtonBounds() = UiBounds(
-        x = Gdx.graphics.width - 132f * uiScale,
-        y = Gdx.graphics.height - 58f * uiScale,
+        x = Gdx.graphics.width - maxOf(132f * uiScale, Gdx.graphics.safeInsetRight + 132f * uiScale),
+        y = Gdx.graphics.height - maxOf(58f * uiScale, Gdx.graphics.safeInsetTop + 58f * uiScale),
         width = 112f * uiScale,
         height = 38f * uiScale,
     )
