@@ -555,6 +555,7 @@ private fun SettingsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -674,6 +675,7 @@ private fun SettingsScreen(
                     value = settings.radialControllerOpacity.coerceIn(0.25f, 1f),
                     onValueChange = onRadialOpacityChanged,
                     valueRange = 0.25f..1f,
+                    steps = 14,
                 )
                 SettingsToggleRow(
                     title = "Haptic Feedback",
