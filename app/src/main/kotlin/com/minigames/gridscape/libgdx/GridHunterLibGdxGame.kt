@@ -250,7 +250,8 @@ private class GridHunterPrototypeScreen(
                         }
                         return true
                     }
-                    if (snapshot.phase == GamePhase.READY) session.start()
+                    // A plain tap must not start a run: READY explicitly asks for
+                    // a radial drag, while swipe remains the alternative gesture.
                     return true
                 }
 
@@ -472,26 +473,30 @@ private class GridHunterPrototypeScreen(
         height = 38f * uiScale,
     )
 
-    private fun primaryButtonBounds() = UiBounds(
-        x = Gdx.graphics.width / 2f - 92f * uiScale,
-        y = Gdx.graphics.height / 2f + 36f * uiScale,
-        width = 184f * uiScale,
-        height = 44f * uiScale,
-    )
+    private fun dialogCenter(): Pair<Float, Float> {
+        val width = Gdx.graphics.width.toFloat()
+        val height = Gdx.graphics.height.toFloat()
+        val left = Gdx.graphics.safeInsetLeft + 12f * uiScale
+        val right = width - Gdx.graphics.safeInsetRight - 12f * uiScale
+        val bottom = Gdx.graphics.safeInsetBottom + 12f * uiScale
+        val top = height - Gdx.graphics.safeInsetTop - 12f * uiScale
+        return ((left + right) / 2f) to ((bottom + top) / 2f)
+    }
 
-    private fun secondaryButtonBounds() = UiBounds(
-        x = Gdx.graphics.width / 2f - 92f * uiScale,
-        y = Gdx.graphics.height / 2f - 20f * uiScale,
-        width = 184f * uiScale,
-        height = 44f * uiScale,
-    )
+    private fun primaryButtonBounds(): UiBounds {
+        val (cx, cy) = dialogCenter()
+        return UiBounds(cx - 92f * uiScale, cy - 8f * uiScale, 184f * uiScale, 44f * uiScale)
+    }
 
-    private fun tertiaryButtonBounds() = UiBounds(
-        x = Gdx.graphics.width / 2f - 92f * uiScale,
-        y = Gdx.graphics.height / 2f - 76f * uiScale,
-        width = 184f * uiScale,
-        height = 44f * uiScale,
-    )
+    private fun secondaryButtonBounds(): UiBounds {
+        val (cx, cy) = dialogCenter()
+        return UiBounds(cx - 92f * uiScale, cy - 62f * uiScale, 184f * uiScale, 44f * uiScale)
+    }
+
+    private fun tertiaryButtonBounds(): UiBounds {
+        val (cx, cy) = dialogCenter()
+        return UiBounds(cx - 92f * uiScale, cy - 116f * uiScale, 184f * uiScale, 44f * uiScale)
+    }
 
     private fun isInside(x: Float, y: Float, bounds: UiBounds) =
         x >= bounds.x && x <= bounds.x + bounds.width &&
@@ -513,10 +518,17 @@ private class GridHunterPrototypeScreen(
     }
 
     private fun drawPhaseOverlay(phase: GamePhase, width: Float, height: Float) {
-        val panelWidth = minOf(width - 40f * uiScale, 300f * uiScale)
-        val panelHeight = (if (phase == GamePhase.PAUSED) 252f else 196f) * uiScale
-        val panelX = (width - panelWidth) / 2f
-        val panelY = (height - panelHeight) / 2f
+        val safeLeft = Gdx.graphics.safeInsetLeft + 12f * uiScale
+        val safeRight = width - Gdx.graphics.safeInsetRight - 12f * uiScale
+        val safeBottom = Gdx.graphics.safeInsetBottom + 12f * uiScale
+        val safeTop = height - Gdx.graphics.safeInsetTop - 12f * uiScale
+        val safeWidth = (safeRight - safeLeft).coerceAtLeast(184f * uiScale)
+        val safeHeight = (safeTop - safeBottom).coerceAtLeast(184f * uiScale)
+        val panelWidth = minOf(safeWidth, 300f * uiScale)
+        val panelHeight = minOf(safeHeight, (if (phase == GamePhase.PAUSED) 232f else 184f) * uiScale)
+        val (dialogCenterX, dialogCenterY) = dialogCenter()
+        val panelX = dialogCenterX - panelWidth / 2f
+        val panelY = dialogCenterY - panelHeight / 2f
         shapes.projectionMatrix = uiCamera.combined
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         shapes.color = Color(0.008f, 0.016f, 0.03f, 0.94f)
@@ -550,7 +562,7 @@ private class GridHunterPrototypeScreen(
             GamePhase.GAME_OVER -> "The hunters caught you"
             else -> "Exit reached"
         }
-        font.draw(batch, subtitle, panelX + 24f * uiScale, panelY + panelHeight - 58f * uiScale)
+        font.draw(batch, subtitle, panelX + 24f * uiScale, panelY + panelHeight - 72f * uiScale)
         batch.end()
 
         drawButtonLabel(
