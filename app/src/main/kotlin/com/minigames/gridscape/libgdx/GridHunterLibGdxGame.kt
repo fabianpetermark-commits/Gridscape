@@ -311,12 +311,12 @@ private class GridHunterPrototypeScreen(
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         shapes.color = Color(0.045f, 0.065f, 0.1f, 1f)
         shapes.rect(boardLeft, boardBottom, boardWidth, boardHeight)
-        snapshot.obstacles.forEach { drawCell(it, obstacle, 0.1f) }
-        drawCell(snapshot.exitPosition, green, 0.18f)
+        snapshot.obstacles.forEach { drawCell(it, obstacle, 0.1f, snapshot.bounds.height) }
+        drawCell(snapshot.exitPosition, green, 0.18f, snapshot.bounds.height)
         snapshot.enemies.forEach { enemy ->
-            drawCell(enemy.position, if (enemy.role == EnemyRole.INTERCEPTOR) amber else red, 0.17f)
+            drawCell(enemy.position, if (enemy.role == EnemyRole.INTERCEPTOR) amber else red, 0.17f, snapshot.bounds.height)
         }
-        drawCell(snapshot.player.position, cyan, 0.17f)
+        drawCell(snapshot.player.position, cyan, 0.17f, snapshot.bounds.height)
         shapes.end()
 
         shapes.begin(ShapeRenderer.ShapeType.Line)
@@ -525,10 +525,12 @@ private class GridHunterPrototypeScreen(
         val safeWidth = (safeRight - safeLeft).coerceAtLeast(184f * uiScale)
         val safeHeight = (safeTop - safeBottom).coerceAtLeast(184f * uiScale)
         val panelWidth = minOf(safeWidth, 300f * uiScale)
-        val panelHeight = minOf(safeHeight, (if (phase == GamePhase.PAUSED) 232f else 184f) * uiScale)
+        val desiredPanelHeight = (if (phase == GamePhase.PAUSED) 232f else 184f) * uiScale
+        val panelHeight = minOf(safeHeight, desiredPanelHeight)
         val (dialogCenterX, dialogCenterY) = dialogCenter()
         val panelX = dialogCenterX - panelWidth / 2f
         val panelY = dialogCenterY - panelHeight / 2f
+        val compactDialog = panelHeight < desiredPanelHeight || panelWidth < 240f * uiScale
         shapes.projectionMatrix = uiCamera.combined
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         shapes.color = Color(0.008f, 0.016f, 0.03f, 0.94f)
@@ -548,21 +550,23 @@ private class GridHunterPrototypeScreen(
             GamePhase.GAME_OVER -> red
             else -> green
         }
-        font.data.setScale(1.55f * uiScale)
+        font.data.setScale((if (compactDialog) 1.25f else 1.55f) * uiScale)
         val title = when (phase) {
             GamePhase.PAUSED -> "PAUSED"
             GamePhase.GAME_OVER -> "CAUGHT"
             else -> "VICTORY"
         }
-        font.draw(batch, title, panelX + 24f * uiScale, panelY + panelHeight - 30f * uiScale)
+        val textLeft = panelX + 18f * uiScale
+        val titleY = panelY + panelHeight - 28f * uiScale
+        font.draw(batch, title, textLeft, titleY)
         font.color = Color.WHITE
-        font.data.setScale(0.85f * uiScale)
+        font.data.setScale((if (compactDialog) 0.72f else 0.85f) * uiScale)
         val subtitle = when (phase) {
             GamePhase.PAUSED -> "Game clock is stopped"
             GamePhase.GAME_OVER -> "The hunters caught you"
             else -> "Exit reached"
         }
-        font.draw(batch, subtitle, panelX + 24f * uiScale, panelY + panelHeight - 100f * uiScale)
+        font.draw(batch, subtitle, textLeft, titleY - 30f * uiScale)
         batch.end()
 
         drawButtonLabel(
@@ -578,10 +582,18 @@ private class GridHunterPrototypeScreen(
         }
     }
 
-    private fun drawCell(point: GridPoint, color: Color, insetRatio: Float) {
+    private fun drawCell(
+        point: GridPoint,
+        color: Color,
+        insetRatio: Float,
+        boardHeight: Int,
+    ) {
+        if (point.x !in 0 until (state?.bounds?.width ?: 0) ||
+            point.y !in 0 until boardHeight
+        ) return
         val inset = cell * insetRatio
         val x = boardLeft + point.x * cell + inset
-        val y = boardBottom + (((state?.bounds?.height ?: 32) - point.y - 1) * cell) + inset
+        val y = boardBottom + ((boardHeight - point.y - 1) * cell) + inset
         shapes.color = color
         shapes.rect(x, y, cell - inset * 2f, cell - inset * 2f)
     }
