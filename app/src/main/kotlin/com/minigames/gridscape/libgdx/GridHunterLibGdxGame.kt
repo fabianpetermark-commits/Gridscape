@@ -275,6 +275,8 @@ private class GridHunterPrototypeScreen(
             DiagnosticLog.info("First render frame entered; delta=$delta")
         }
         val snapshot = state ?: return
+        Gdx.gl.glEnable(GL20.GL_BLEND)
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
         Gdx.gl.glClearColor(background.r, background.g, background.b, 1f)
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
         val width = Gdx.graphics.width.toFloat()
@@ -380,17 +382,20 @@ private class GridHunterPrototypeScreen(
         shapes.begin(ShapeRenderer.ShapeType.Line)
         shapes.color = Color(0.25f, 0.88f, 1f, 0.7f * radialAlpha)
         shapes.circle(cx, cy, radialRadius)
-        shapes.line(cx - 58f, cy, cx + 58f, cy)
-        shapes.line(cx, cy - 58f, cx, cy + 58f)
+        val controlScale = radialRadius / 104f
+        val axis = 58f * controlScale
+        shapes.line(cx - axis, cy, cx + axis, cy)
+        shapes.line(cx, cy - axis, cx, cy + axis)
         shapes.end()
         batch.projectionMatrix = uiCamera.combined
         batch.begin()
         font.color = Color(0.72f, 0.92f, 1f, 0.9f * radialAlpha)
-        font.data.setScale(1.15f)
-        font.draw(batch, "↑", cx - 5f, cy + 72f)
-        font.draw(batch, "↓", cx - 5f, cy - 60f)
-        font.draw(batch, "←", cx - 72f, cy + 5f)
-        font.draw(batch, "→", cx + 60f, cy + 5f)
+        val controlScale = radialRadius / 104f
+        font.data.setScale(1.15f * controlScale)
+        font.draw(batch, "↑", cx - 5f * controlScale, cy + 72f * controlScale)
+        font.draw(batch, "↓", cx - 5f * controlScale, cy - 60f * controlScale)
+        font.draw(batch, "←", cx - 72f * controlScale, cy + 5f * controlScale)
+        font.draw(batch, "→", cx + 60f * controlScale, cy + 5f * controlScale)
         batch.end()
     }
 
