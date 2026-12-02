@@ -407,8 +407,12 @@ private class GridHunterPrototypeScreen(
         val dx = snapshot.exitPosition.x - snapshot.player.position.x
         val dy = snapshot.exitPosition.y - snapshot.player.position.y
         val distance = kotlin.math.abs(dx) + kotlin.math.abs(dy)
-        val alpha = if (snapshot.config.difficulty == Difficulty.EASY) 0.72f else 0.32f
-        val pulse = 0.72f + 0.28f * kotlin.math.sin(snapshot.elapsedPlayTimeMs / 260.0).toFloat()
+        val maxDistance = (snapshot.bounds.width + snapshot.bounds.height).coerceAtLeast(1).toFloat()
+        val proximity = (1f - distance / maxDistance).coerceIn(0f, 1f)
+        val baseAlpha = if (snapshot.config.difficulty == Difficulty.EASY) 0.18f else 0.08f
+        val strength = if (snapshot.config.difficulty == Difficulty.EASY) 0.68f else 0.30f
+        val alpha = baseAlpha + strength * proximity
+        val pulse = 0.78f + 0.22f * kotlin.math.sin(snapshot.elapsedPlayTimeMs / 260.0).toFloat()
         val label = when {
             kotlin.math.abs(dx) > kotlin.math.abs(dy) && dx > 0 -> "EXIT  →"
             kotlin.math.abs(dx) > kotlin.math.abs(dy) -> "←  EXIT"
