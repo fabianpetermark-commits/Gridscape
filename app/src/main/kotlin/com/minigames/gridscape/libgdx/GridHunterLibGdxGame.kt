@@ -57,7 +57,7 @@ class GridHunterLibGdxGame(
 private class GridHunterPrototypeScreen(
     private val difficulty: Difficulty,
     private val radialSide: RadialControllerSide,
-    radialSize: RadialControllerSize,
+    private val radialSize: RadialControllerSize,
     radialOpacity: Float,
     private val onExit: () -> Unit,
 ) : ScreenAdapter() {
