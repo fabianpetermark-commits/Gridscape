@@ -108,9 +108,13 @@ private class GridHunterPrototypeScreen(
     private var radialStartY = 0f
     private var radialEndX = 0f
     private var radialEndY = 0f
-    private val radialRadius = 104f * radialSize.radiusScale
+    private val uiScale: Float
+        get() = (minOf(Gdx.graphics.width, Gdx.graphics.height) / 400f).coerceIn(0.85f, 2.4f)
+    private val radialRadius: Float
+        get() = 104f * radialSize.radiusScale * uiScale
     private val radialAlpha = radialOpacity.coerceIn(0.25f, 1f)
-    private val radialThreshold = 34f * radialSize.radiusScale
+    private val radialThreshold: Float
+        get() = 34f * radialSize.radiusScale * uiScale
     private var worldCellSize = 64f
 
     // -------------------------------------------------------------------------
@@ -219,7 +223,7 @@ private class GridHunterPrototypeScreen(
                     return true
                 }
 
-                val swipeThreshold = 24f
+                val swipeThreshold = 24f * uiScale
                 val isSwipe = dx * dx + dy * dy >= swipeThreshold * swipeThreshold
                 if (!isSwipe) {
                     if (snapshot.phase == GamePhase.PLAYING && isInside(
@@ -331,16 +335,16 @@ private class GridHunterPrototypeScreen(
         batch.projectionMatrix = uiCamera.combined
         batch.begin()
         font.color = Color.WHITE
-        font.data.setScale(1.25f)
-        font.draw(batch, "GRID HUNTER  ·  ${snapshot.config.difficulty}", 20f, height - 28f)
-        font.data.setScale(0.9f)
-        font.draw(batch, "MOVES ${snapshot.moveCount}     EXITS ${snapshot.exitsReached}", 20f, height - 54f)
+        font.data.setScale(1.25f * uiScale)
+        font.draw(batch, "GRID HUNTER  ·  ${snapshot.config.difficulty}", 20f * uiScale, height - 28f * uiScale)
+        font.data.setScale(0.9f * uiScale)
+        font.draw(batch, "MOVES ${snapshot.moveCount}     EXITS ${snapshot.exitsReached}", 20f * uiScale, height - 54f * uiScale)
         val hint = when (snapshot.phase) {
             GamePhase.READY -> "SWIPE TO START"
             GamePhase.PLAYING -> "SWIPE TO MOVE"
             else -> "GRID HUNTER"
         }
-        font.draw(batch, hint, 20f, 92f)
+        font.draw(batch, hint, 20f * uiScale, 92f * uiScale)
         batch.end()
         if (snapshot.phase == GamePhase.PLAYING) {
             drawButtonLabel("Ⅱ  PAUSE", pauseButtonBounds(), cyan)
@@ -364,7 +368,7 @@ private class GridHunterPrototypeScreen(
     private fun radialCenter(): Pair<Float, Float> {
         val width = Gdx.graphics.width.toFloat()
         val height = Gdx.graphics.height.toFloat()
-        val edgeInset = radialRadius + 38f
+        val edgeInset = radialRadius + 38f * uiScale
         val centerX = if (radialSide == RadialControllerSide.LEFT) edgeInset else width - edgeInset
         return centerX.coerceIn(radialRadius, width - radialRadius) to (height * 0.28f)
     }
@@ -414,39 +418,39 @@ private class GridHunterPrototypeScreen(
         batch.projectionMatrix = uiCamera.combined
         batch.begin()
         font.color = Color(0.35f, 1f, 0.62f, alpha * pulse)
-        font.data.setScale(if (distance < 5) 1.2f else 0.95f)
-        font.draw(batch, label, 22f, Gdx.graphics.height * 0.48f)
+        font.data.setScale((if (distance < 5) 1.2f else 0.95f) * uiScale)
+        font.draw(batch, label, 22f * uiScale, Gdx.graphics.height * 0.48f)
         batch.end()
     }
 
     private data class UiBounds(val x: Float, val y: Float, val width: Float, val height: Float)
 
     private fun pauseButtonBounds() = UiBounds(
-        x = Gdx.graphics.width - 132f,
-        y = Gdx.graphics.height - 58f,
-        width = 112f,
-        height = 38f,
+        x = Gdx.graphics.width - 132f * uiScale,
+        y = Gdx.graphics.height - 58f * uiScale,
+        width = 112f * uiScale,
+        height = 38f * uiScale,
     )
 
     private fun primaryButtonBounds() = UiBounds(
-        x = Gdx.graphics.width / 2f - 92f,
-        y = Gdx.graphics.height / 2f + 36f,
-        width = 184f,
-        height = 44f,
+        x = Gdx.graphics.width / 2f - 92f * uiScale,
+        y = Gdx.graphics.height / 2f + 36f * uiScale,
+        width = 184f * uiScale,
+        height = 44f * uiScale,
     )
 
     private fun secondaryButtonBounds() = UiBounds(
-        x = Gdx.graphics.width / 2f - 92f,
-        y = Gdx.graphics.height / 2f - 20f,
-        width = 184f,
-        height = 44f,
+        x = Gdx.graphics.width / 2f - 92f * uiScale,
+        y = Gdx.graphics.height / 2f - 20f * uiScale,
+        width = 184f * uiScale,
+        height = 44f * uiScale,
     )
 
     private fun tertiaryButtonBounds() = UiBounds(
-        x = Gdx.graphics.width / 2f - 92f,
-        y = Gdx.graphics.height / 2f - 76f,
-        width = 184f,
-        height = 44f,
+        x = Gdx.graphics.width / 2f - 92f * uiScale,
+        y = Gdx.graphics.height / 2f - 76f * uiScale,
+        width = 184f * uiScale,
+        height = 44f * uiScale,
     )
 
     private fun isInside(x: Float, y: Float, bounds: UiBounds) =
@@ -462,15 +466,15 @@ private class GridHunterPrototypeScreen(
         batch.projectionMatrix = uiCamera.combined
         batch.begin()
         font.color = color
-        font.data.setScale(1f)
-        font.draw(batch, label, bounds.x + 18f, bounds.y + 27f)
+        font.data.setScale(1f * uiScale)
+        font.draw(batch, label, bounds.x + 18f * uiScale, bounds.y + 27f * uiScale)
         font.color = Color.WHITE
         batch.end()
     }
 
     private fun drawPhaseOverlay(phase: GamePhase, width: Float, height: Float) {
-        val panelWidth = minOf(width - 40f, 300f)
-        val panelHeight = if (phase == GamePhase.PAUSED) 252f else 196f
+        val panelWidth = minOf(width - 40f * uiScale, 300f * uiScale)
+        val panelHeight = (if (phase == GamePhase.PAUSED) 252f else 196f) * uiScale
         val panelX = (width - panelWidth) / 2f
         val panelY = (height - panelHeight) / 2f
         shapes.projectionMatrix = uiCamera.combined
@@ -482,7 +486,7 @@ private class GridHunterPrototypeScreen(
             GamePhase.GAME_OVER -> red
             else -> green
         }
-        shapes.rect(panelX, panelY + panelHeight - 3f, panelWidth, 3f)
+        shapes.rect(panelX, panelY + panelHeight - 3f * uiScale, panelWidth, 3f * uiScale)
         shapes.end()
 
         batch.projectionMatrix = uiCamera.combined
@@ -492,21 +496,21 @@ private class GridHunterPrototypeScreen(
             GamePhase.GAME_OVER -> red
             else -> green
         }
-        font.data.setScale(1.55f)
+        font.data.setScale(1.55f * uiScale)
         val title = when (phase) {
             GamePhase.PAUSED -> "PAUSED"
             GamePhase.GAME_OVER -> "CAUGHT"
             else -> "VICTORY"
         }
-        font.draw(batch, title, panelX + 24f, panelY + panelHeight - 30f)
+        font.draw(batch, title, panelX + 24f * uiScale, panelY + panelHeight - 30f * uiScale)
         font.color = Color.WHITE
-        font.data.setScale(0.85f)
+        font.data.setScale(0.85f * uiScale)
         val subtitle = when (phase) {
             GamePhase.PAUSED -> "Game clock is stopped"
             GamePhase.GAME_OVER -> "The hunters caught you"
             else -> "Exit reached"
         }
-        font.draw(batch, subtitle, panelX + 24f, panelY + panelHeight - 58f)
+        font.draw(batch, subtitle, panelX + 24f * uiScale, panelY + panelHeight - 58f * uiScale)
         batch.end()
 
         drawButtonLabel(
