@@ -101,37 +101,28 @@ class GameSession<S : GameState, C, Config>(
 
     @Synchronized
     fun start() {
-        _state.update { current ->
-            if (current.phase == GamePhase.READY) {
-                lastTickMillis.set(timeSource.nowMillis())
-                engine.start(current)
-            } else {
-                current
-            }
+        val current = _state.value
+        if (current.phase == GamePhase.READY) {
+            lastTickMillis.set(timeSource.nowMillis())
+            _state.value = engine.start(current)
         }
     }
 
     @Synchronized
     fun pause() {
-        _state.update { current ->
-            if (current.phase == GamePhase.PLAYING) {
-                lastTickMillis.set(NO_TICK)
-                engine.pause(current)
-            } else {
-                current
-            }
+        val current = _state.value
+        if (current.phase == GamePhase.PLAYING) {
+            lastTickMillis.set(NO_TICK)
+            _state.value = engine.pause(current)
         }
     }
 
     @Synchronized
     fun resume() {
-        _state.update { current ->
-            if (current.phase == GamePhase.PAUSED) {
-                lastTickMillis.set(timeSource.nowMillis())
-                engine.resume(current)
-            } else {
-                current
-            }
+        val current = _state.value
+        if (current.phase == GamePhase.PAUSED) {
+            lastTickMillis.set(timeSource.nowMillis())
+            _state.value = engine.resume(current)
         }
     }
 
