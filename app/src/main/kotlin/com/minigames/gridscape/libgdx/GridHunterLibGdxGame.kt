@@ -181,8 +181,11 @@ private class GridHunterPrototypeScreen(
                     uiY <= radialCenter.second + radialRadius * 1.35f
                 if (inRadialArea) {
                     radialPointer = pointer
-                    radialStartX = radialCenter.first
-                    radialStartY = radialCenter.second
+                    // Measure the gesture from the actual touch-down position.
+                    // Using the controller center here makes a stationary tap
+                    // near the edge look like a directional drag.
+                    radialStartX = screenX.toFloat()
+                    radialStartY = uiY
                     radialEndX = radialStartX
                     radialEndY = radialStartY
                 }
