@@ -140,8 +140,8 @@ class GameSession<S : GameState, C, Config>(
 
     /**
      * Advances the simulation by one clamped time step.
-     * [lastTickMillis] is read/written outside [_state.update] — the lambda never
-     * mutates external state and can safely retry without corrupting the clock.
+     * This method is synchronized with lifecycle transitions. The clock mutation
+     * stays outside [_state.update] because its lambda may be retried on CAS conflict.
      */
     @Synchronized
     fun stepClock() {
