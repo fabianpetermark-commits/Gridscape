@@ -76,6 +76,9 @@ private class GridHunterPrototypeScreen(
     // Using Dispatchers.Default keeps coroutines off the GL thread; state
     // mutations are posted back via Gdx.app.postRunnable.
     private var scope: CoroutineScope? = null
+    private var screenVisible = false
+    private var screenGeneration = 0L
+    private var inputProcessor: InputAdapter? = null
 
     // -------------------------------------------------------------------------
     // GL resources — MUST be created in show() after the GL context is ready.
@@ -122,6 +125,9 @@ private class GridHunterPrototypeScreen(
     // All GL object creation and input processor registration happen here.
     // -------------------------------------------------------------------------
     override fun show() {
+        screenGeneration += 1L
+        screenVisible = true
+        resetPointerState()
         DiagnosticLog.info("Screen.show entered; GL available=${Gdx.gl != null}; graphics=${Gdx.graphics.width}x${Gdx.graphics.height}")
 
         // Create GL resources only now that the context is guaranteed to be ready.
@@ -145,12 +151,17 @@ private class GridHunterPrototypeScreen(
         }
         val newScope = CoroutineScope(SupervisorJob() + Dispatchers.Default + exceptionHandler)
         scope = newScope
+        val showGeneration = screenGeneration
 
         newScope.launch {
             DiagnosticLog.info("State collector started")
             session.state.collect { newState ->
                 // Post state update to the GL/render thread.
-                Gdx.app.postRunnable { state = newState }
+                Gdx.app.postRunnable {
+                    if (screenVisible && screenGeneration == showGeneration) {
+                        state = newState
+                    }
+                }
             }
         }
 
@@ -166,7 +177,7 @@ private class GridHunterPrototypeScreen(
         // Register the input processor here, not in init{}, because Gdx.input
         // is only guaranteed to be valid after show() is called.
         DiagnosticLog.info("Registering libGDX input processor")
-        Gdx.input.inputProcessor = object : InputAdapter() {
+        val processor = object : InputAdapter() {
             override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
                 if (activePointer != -1) return true
                 activePointer = pointer
@@ -200,18 +211,30 @@ private class GridHunterPrototypeScreen(
                 return true
             }
 
+            override fun touchCancelled(
+                screenX: Int,
+                screenY: Int,
+                pointer: Int,
+                button: Int,
+            ): Boolean {
+                if (pointer == activePointer) resetPointerState()
+                return true
+            }
+
             override fun touchUp(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
                 if (pointer != activePointer) return true
                 activePointer = -1
                 val dx = screenX - touchStartX
                 val dy = touchStartY - screenY
-                val snapshot = state ?: return true
+                val snapshot = state
+                val wasRadial = pointer == radialPointer
+                val rx = screenX - radialStartX
+                val ry = (Gdx.graphics.height - screenY.toFloat()) - radialStartY
+                resetPointerState()
+                if (snapshot == null) return true
                 val uiY = Gdx.graphics.height - screenY.toFloat()
 
-                if (pointer == radialPointer) {
-                    radialPointer = -1
-                    val rx = screenX - radialStartX
-                    val ry = (Gdx.graphics.height - screenY.toFloat()) - radialStartY
+                if (wasRadial) {
                     if (snapshot.phase == GamePhase.READY || snapshot.phase == GamePhase.PLAYING) {
                         if (rx * rx + ry * ry >= radialThreshold * radialThreshold) {
                             val direction = if (kotlin.math.abs(rx) >= kotlin.math.abs(ry)) {
@@ -269,6 +292,8 @@ private class GridHunterPrototypeScreen(
                 return true
             }
         }
+        inputProcessor = processor
+        Gdx.input.inputProcessor = processor
         DiagnosticLog.info("Screen.show completed successfully")
     }
 
@@ -375,6 +400,17 @@ private class GridHunterPrototypeScreen(
         ) {
             drawPhaseOverlay(snapshot.phase, width, height)
         }
+    }
+
+    private fun resetPointerState() {
+        activePointer = -1
+        radialPointer = -1
+        radialStartX = 0f
+        radialStartY = 0f
+        radialEndX = 0f
+        radialEndY = 0f
+        touchStartX = 0f
+        touchStartY = 0f
     }
 
     private fun gameConfig() = GridHunterConfig.forDifficulty(difficulty)
@@ -605,28 +641,41 @@ private class GridHunterPrototypeScreen(
 
     override fun pause() {
         DiagnosticLog.info("Screen.pause called")
+        resetPointerState()
         session.onHostBackgrounded()
     }
 
     override fun resume() {
         DiagnosticLog.info("Screen.resume called")
+        resetPointerState()
         session.onHostForegrounded()
     }
 
     override fun hide() {
         DiagnosticLog.info("Screen.hide called")
+        screenVisible = false
+        screenGeneration += 1L
+        resetPointerState()
         scope?.cancel()
         scope = null
-        Gdx.input.inputProcessor = null
+        if (Gdx.input.inputProcessor === inputProcessor) {
+            Gdx.input.inputProcessor = null
+        }
+        inputProcessor = null
     }
 
     override fun dispose() {
         DiagnosticLog.info("Screen.dispose called")
-        // hide() is always called before dispose() by the libGDX screen lifecycle,
-        // but cancel scope defensively in case dispose() is called directly.
+        // Invalidate queued collector callbacks even if dispose() is called directly.
+        screenVisible = false
+        screenGeneration += 1L
+        resetPointerState()
         scope?.cancel()
         scope = null
-        Gdx.input.inputProcessor = null
+        if (Gdx.input.inputProcessor === inputProcessor) {
+            Gdx.input.inputProcessor = null
+        }
+        inputProcessor = null
         if (::shapes.isInitialized) shapes.dispose()
         if (::batch.isInitialized) batch.dispose()
         if (::font.isInitialized) font.dispose()
