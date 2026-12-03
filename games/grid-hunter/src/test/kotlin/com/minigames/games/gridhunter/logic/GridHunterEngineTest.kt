@@ -217,6 +217,77 @@ class GridHunterEngineTest {
         assertEquals(GamePhase.GAME_OVER, afterTick.phase)
     }
 
+
+    @Test
+    fun `player moving directly onto an enemy causes game over immediately`() {
+        val config = GridHunterConfig.forDifficulty(Difficulty.EASY).copy(playerMoveCooldownMs = 0L)
+        val state = GridHunterState(
+            config = config,
+            phase = GamePhase.PLAYING,
+            player = PlayerEntity(position = GridPoint(2, 2)),
+            enemies = listOf(
+                EnemyEntity(
+                    id = 1,
+                    role = EnemyRole.PURSUER,
+                    position = GridPoint(3, 2),
+                    scheduler = com.minigames.core.engine.IntervalScheduler(config.pursuerIntervalMs),
+                ),
+            ),
+            exitPosition = GridPoint(7, 7),
+        )
+
+        val result = engine.onCommand(state, GridHunterCommand.Move(Direction.RIGHT))
+
+        assertEquals(GridPoint(3, 2), result.player.position)
+        assertEquals(GamePhase.GAME_OVER, result.phase)
+        assertEquals(0, result.exitsReached)
+    }
+
+    @Test
+    fun `moving onto an occupied exit is a collision not a completed round`() {
+        val config = GridHunterConfig.forDifficulty(Difficulty.EASY).copy(playerMoveCooldownMs = 0L)
+        val exit = GridPoint(3, 2)
+        val state = GridHunterState(
+            config = config,
+            phase = GamePhase.PLAYING,
+            player = PlayerEntity(position = GridPoint(2, 2)),
+            enemies = listOf(
+                EnemyEntity(
+                    id = 1,
+                    role = EnemyRole.PURSUER,
+                    position = exit,
+                    scheduler = com.minigames.core.engine.IntervalScheduler(config.pursuerIntervalMs),
+                ),
+            ),
+            exitPosition = exit,
+            exitsReached = 4,
+        )
+
+        val result = engine.onCommand(state, GridHunterCommand.Move(Direction.RIGHT))
+
+        assertEquals(GamePhase.GAME_OVER, result.phase)
+        assertEquals(4, result.exitsReached)
+        assertEquals(exit, result.player.position)
+    }
+
+    @Test
+    fun `non playing states ignore commands and ticks`() {
+        val config = GridHunterConfig.forDifficulty(Difficulty.EASY)
+        val ready = GridHunterState(
+            config = config,
+            phase = GamePhase.READY,
+            player = PlayerEntity(position = GridPoint(2, 2)),
+            enemies = emptyList(),
+            exitPosition = GridPoint(7, 7),
+        )
+
+        val afterCommand = engine.onCommand(ready, GridHunterCommand.Move(Direction.RIGHT))
+        val afterTick = engine.onTick(ready, deltaMillis = 1_000L)
+
+        assertEquals(ready, afterCommand)
+        assertEquals(ready, afterTick)
+    }
+
     @Test
     fun `pathfinder routes around walls cleanly`() {
         val bounds = GridBounds(4, 4)
