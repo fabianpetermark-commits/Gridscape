@@ -49,7 +49,7 @@ class GameSessionTest {
     }
 
     private fun session(
-        clock: FakeTimeSource = FakeTimeSource(),
+        clock: TimeSource = FakeTimeSource(),
         maxDeltaMillis: Long = 100L,
     ) = GameSession(FakeEngine(), Unit, initialSeed = 1L, timeSource = clock, maxDeltaMillis = maxDeltaMillis)
 
