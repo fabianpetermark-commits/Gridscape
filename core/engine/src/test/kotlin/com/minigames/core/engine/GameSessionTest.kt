@@ -18,6 +18,24 @@ class GameSessionTest {
         override fun nowMillis(): Long = now
     }
 
+    private class BlockingTimeSource(var now: Long) : TimeSource {
+        @Volatile var blockNextRead = false
+        val readEntered = java.util.concurrent.CountDownLatch(1)
+        val releaseRead = java.util.concurrent.CountDownLatch(1)
+
+        override fun nowMillis(): Long {
+            val captured = now
+            if (blockNextRead) {
+                blockNextRead = false
+                readEntered.countDown()
+                check(releaseRead.await(2, java.util.concurrent.TimeUnit.SECONDS)) {
+                    "Timed out waiting to release the clock read"
+                }
+            }
+            return captured
+        }
+    }
+
     private class FakeEngine : GameEngine<TestState, String, Unit> {
         override fun createInitialState(config: Unit, seed: Long) = TestState()
         override fun start(state: TestState) = state.copy(phase = GamePhase.PLAYING)
@@ -145,6 +163,37 @@ class GameSessionTest {
         clock.now += 25L
         session.stepClock()
         assertEquals(55L, session.state.value.elapsedPlayTimeMs)
+    }
+
+
+    @Test
+    fun `clock read racing with pause and resume cannot overwrite the resumed baseline`() {
+        val clock = BlockingTimeSource(100L)
+        val session = session(clock)
+        session.start()
+
+        clock.now = 110L
+        clock.blockNextRead = true
+        val tickThread = Thread { session.stepClock() }
+        tickThread.start()
+        assertTrue(clock.readEntered.await(2, java.util.concurrent.TimeUnit.SECONDS))
+
+        clock.now = 1_000L
+        val lifecycleThread = Thread {
+            session.pause()
+            session.resume()
+        }
+        lifecycleThread.start()
+
+        clock.releaseRead.countDown()
+        tickThread.join(2_000L)
+        lifecycleThread.join(2_000L)
+        assertFalse(tickThread.isAlive, "Clock tick thread did not finish")
+        assertFalse(lifecycleThread.isAlive, "Lifecycle thread did not finish")
+
+        clock.now = 1_020L
+        session.stepClock()
+        assertEquals(30L, session.state.value.elapsedPlayTimeMs)
     }
 
     @Test
