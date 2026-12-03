@@ -32,7 +32,7 @@ class GameSessionTest {
     private fun session(
         clock: FakeTimeSource = FakeTimeSource(),
         maxDeltaMillis: Long = 100L,
-    ) = GameSession(FakeEngine(), Unit, seed = 1L, timeSource = clock, maxDeltaMillis = maxDeltaMillis)
+    ) = GameSession(FakeEngine(), Unit, initialSeed = 1L, timeSource = clock, maxDeltaMillis = maxDeltaMillis)
 
     @Test
     fun `initial state is ready and start transitions only once`() {
