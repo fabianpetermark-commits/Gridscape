@@ -75,7 +75,8 @@ private const val NO_TICK = -1L
 /**
  * Lifecycle-aware session coordinator.
  *
- * KEY FIX: [lastTickMillis] is an [AtomicLong] read and written OUTSIDE [_state.update].
+ * Session mutations are serialized so lifecycle transitions cannot race with a clock tick.
+ * [lastTickMillis] is an [AtomicLong] read and written OUTSIDE [_state.update].
  * The update lambda is retriable on CAS conflict — mutating external state inside it
  * caused the classic "delta = 0 every tick" bug where onTick was never called with a
  * non-zero delta, so enemies never moved.
@@ -92,11 +93,13 @@ class GameSession<S : GameState, C, Config>(
 
     private val lastTickMillis = AtomicLong(NO_TICK)
 
+    @Synchronized
     fun reset(config: Config, seed: Long = System.nanoTime()) {
         lastTickMillis.set(NO_TICK)
         _state.value = engine.createInitialState(config, seed)
     }
 
+    @Synchronized
     fun start() {
         _state.update { current ->
             if (current.phase == GamePhase.READY) {
@@ -108,6 +111,7 @@ class GameSession<S : GameState, C, Config>(
         }
     }
 
+    @Synchronized
     fun pause() {
         _state.update { current ->
             if (current.phase == GamePhase.PLAYING) {
@@ -119,6 +123,7 @@ class GameSession<S : GameState, C, Config>(
         }
     }
 
+    @Synchronized
     fun resume() {
         _state.update { current ->
             if (current.phase == GamePhase.PAUSED) {
@@ -132,8 +137,10 @@ class GameSession<S : GameState, C, Config>(
 
     fun onHostBackgrounded() { pause() }
 
+    @Synchronized
     fun onHostForegrounded() { lastTickMillis.set(NO_TICK) }
 
+    @Synchronized
     fun dispatchCommand(command: C) {
         _state.update { current ->
             if (current.phase == GamePhase.PLAYING) engine.onCommand(current, command) else current
@@ -145,6 +152,7 @@ class GameSession<S : GameState, C, Config>(
      * [lastTickMillis] is read/written outside [_state.update] — the lambda never
      * mutates external state and can safely retry without corrupting the clock.
      */
+    @Synchronized
     fun stepClock() {
         if (_state.value.phase != GamePhase.PLAYING) {
             lastTickMillis.set(NO_TICK)
