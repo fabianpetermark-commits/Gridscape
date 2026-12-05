@@ -12,6 +12,7 @@ import com.badlogic.gdx.graphics.g2d.BitmapFont
 import com.badlogic.gdx.graphics.g2d.SpriteBatch
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
 import com.minigames.core.engine.GameSession
+import com.minigames.core.input.GridHunterPointerState
 import com.minigames.gridscape.diagnostics.DiagnosticLog
 import com.minigames.core.models.Difficulty
 import com.minigames.core.models.Direction
@@ -30,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private const val TAG = "GridHunterLibGdx"
@@ -103,14 +105,7 @@ private class GridHunterPrototypeScreen(
     private var boardLeft = 0f
     private var boardBottom = 0f
     private var cell = 0f
-    private var touchStartX = 0f
-    private var touchStartY = 0f
-    private var activePointer = -1
-    private var radialPointer = -1
-    private var radialStartX = 0f
-    private var radialStartY = 0f
-    private var radialEndX = 0f
-    private var radialEndY = 0f
+    private val pointerState = GridHunterPointerState()
     private val uiScale: Float
         get() = (minOf(Gdx.graphics.width, Gdx.graphics.height) / 400f).coerceIn(0.85f, 2.4f)
     private val radialRadius: Float
@@ -165,12 +160,15 @@ private class GridHunterPrototypeScreen(
             }
         }
 
-        // Dedicated 16 ms simulation clock — matches the Compose host's loop cadence.
+        // Suspend instead of polling while the session is not playing.
         newScope.launch {
             DiagnosticLog.info("Simulation clock coroutine started")
             while (isActive) {
-                session.stepClock()
-                kotlinx.coroutines.delay(16L)
+                session.state.first { it.phase == GamePhase.PLAYING }
+                while (isActive && session.state.value.phase == GamePhase.PLAYING) {
+                    session.stepClock()
+                    kotlinx.coroutines.delay(16L)
+                }
             }
         }
 
@@ -179,35 +177,18 @@ private class GridHunterPrototypeScreen(
         DiagnosticLog.info("Registering libGDX input processor")
         val processor = object : InputAdapter() {
             override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
-                if (activePointer != -1) return true
-                activePointer = pointer
-                touchStartX = screenX.toFloat()
-                touchStartY = screenY.toFloat()
-                val height = Gdx.graphics.height.toFloat()
-                val uiY = height - screenY.toFloat()
+                val uiY = Gdx.graphics.height - screenY.toFloat()
                 val radialCenter = radialCenter()
                 val inRadialArea = screenX.toFloat() >= radialCenter.first - radialRadius * 1.35f &&
                     screenX.toFloat() <= radialCenter.first + radialRadius * 1.35f &&
                     uiY >= radialCenter.second - radialRadius * 1.35f &&
                     uiY <= radialCenter.second + radialRadius * 1.35f
-                if (inRadialArea) {
-                    radialPointer = pointer
-                    // Measure the gesture from the actual touch-down position.
-                    // Using the controller center here makes a stationary tap
-                    // near the edge look like a directional drag.
-                    radialStartX = screenX.toFloat()
-                    radialStartY = uiY
-                    radialEndX = radialStartX
-                    radialEndY = radialStartY
-                }
+                if (!pointerState.down(pointer, screenX.toFloat(), screenY.toFloat(), inRadialArea, uiY)) return true
                 return true
             }
 
             override fun touchDragged(screenX: Int, screenY: Int, pointer: Int): Boolean {
-                if (pointer == radialPointer) {
-                    radialEndX = screenX.toFloat()
-                    radialEndY = Gdx.graphics.height - screenY.toFloat()
-                }
+                pointerState.drag(pointer, screenX.toFloat(), Gdx.graphics.height - screenY.toFloat())
                 return true
             }
 
@@ -217,20 +198,19 @@ private class GridHunterPrototypeScreen(
                 pointer: Int,
                 button: Int,
             ): Boolean {
-                if (pointer == activePointer) resetPointerState()
+                pointerState.cancel(pointer)
                 return true
             }
 
             override fun touchUp(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
-                if (pointer != activePointer) return true
-                activePointer = -1
-                val dx = screenX - touchStartX
-                val dy = touchStartY - screenY
+                if (pointer != pointerState.activePointer) return true
+                val dx = screenX - pointerState.touchStartX
+                val dy = pointerState.touchStartY - screenY
                 val snapshot = state
-                val wasRadial = pointer == radialPointer
-                val rx = screenX - radialStartX
-                val ry = (Gdx.graphics.height - screenY.toFloat()) - radialStartY
-                resetPointerState()
+                val wasRadial = pointer == pointerState.radialPointer
+                val rx = screenX - pointerState.radialStartX
+                val ry = (Gdx.graphics.height - screenY.toFloat()) - pointerState.radialStartY
+                pointerState.finish(pointer)
                 if (snapshot == null) return true
                 val uiY = Gdx.graphics.height - screenY.toFloat()
 
@@ -403,14 +383,7 @@ private class GridHunterPrototypeScreen(
     }
 
     private fun resetPointerState() {
-        activePointer = -1
-        radialPointer = -1
-        radialStartX = 0f
-        radialStartY = 0f
-        radialEndX = 0f
-        radialEndY = 0f
-        touchStartX = 0f
-        touchStartY = 0f
+        pointerState.reset()
     }
 
     private fun gameConfig() = GridHunterConfig.forDifficulty(difficulty)
@@ -459,9 +432,9 @@ private class GridHunterPrototypeScreen(
         val axis = 58f * controlScale
         shapes.line(cx - axis, cy, cx + axis, cy)
         shapes.line(cx, cy - axis, cx, cy + axis)
-        if (radialPointer != -1) {
-            val dragX = radialEndX
-            val dragY = radialEndY
+        if (pointerState.radialPointer != -1) {
+            val dragX = pointerState.radialEndX
+            val dragY = pointerState.radialEndY
             shapes.color = Color(0.55f, 1f, 1f, 0.95f * radialAlpha)
             shapes.line(cx, cy, dragX, dragY)
             shapes.circle(dragX, dragY, 11f * controlScale)
