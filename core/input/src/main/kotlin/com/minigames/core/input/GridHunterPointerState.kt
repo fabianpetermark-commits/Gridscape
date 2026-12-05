@@ -2,6 +2,25 @@ package com.minigames.core.input
 
 /** GL-independent state for one active pointer and its optional radial drag. */
 class GridHunterPointerState {
+    companion object {
+        /**
+         * Circular hit test in UI coordinates (origin at bottom-left).
+         * A slightly enlarged radius can be supplied for touch accessibility.
+         */
+        fun isInsideRadialArea(
+            x: Float,
+            y: Float,
+            centerX: Float,
+            centerY: Float,
+            hitRadius: Float,
+        ): Boolean {
+            if (hitRadius <= 0f) return false
+            val dx = x - centerX
+            val dy = y - centerY
+            return dx * dx + dy * dy <= hitRadius * hitRadius
+        }
+    }
+
     var activePointer: Int = NO_POINTER
         private set
     var radialPointer: Int = NO_POINTER
