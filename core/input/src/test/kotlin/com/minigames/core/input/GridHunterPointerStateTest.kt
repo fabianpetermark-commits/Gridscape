@@ -49,4 +49,20 @@ class GridHunterPointerStateTest {
         assertEquals(0f, state.radialEndX)
         assertEquals(0f, state.radialEndY)
     }
+    @Test
+    fun `radial hit area is circular and accepts touch tolerance`() {
+        assertTrue(GridHunterPointerState.isInsideRadialArea(
+            x = 0f, y = 0f, centerX = 0f, centerY = 0f, hitRadius = 10f
+        ))
+        assertTrue(GridHunterPointerState.isInsideRadialArea(
+            x = 12f, y = 0f, centerX = 0f, centerY = 0f, hitRadius = 12f
+        ))
+        assertFalse(GridHunterPointerState.isInsideRadialArea(
+            x = 10f, y = 10f, centerX = 0f, centerY = 0f, hitRadius = 12f
+        ))
+        assertFalse(GridHunterPointerState.isInsideRadialArea(
+            x = 1f, y = 1f, centerX = 0f, centerY = 0f, hitRadius = 0f
+        ))
+    }
+
 }
