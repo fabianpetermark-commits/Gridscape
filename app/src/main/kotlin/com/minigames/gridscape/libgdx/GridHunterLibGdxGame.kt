@@ -179,10 +179,15 @@ private class GridHunterPrototypeScreen(
             override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
                 val uiY = Gdx.graphics.height - screenY.toFloat()
                 val radialCenter = radialCenter()
-                val inRadialArea = screenX.toFloat() >= radialCenter.first - radialRadius * 1.35f &&
-                    screenX.toFloat() <= radialCenter.first + radialRadius * 1.35f &&
-                    uiY >= radialCenter.second - radialRadius * 1.35f &&
-                    uiY <= radialCenter.second + radialRadius * 1.35f
+                // Keep the hit target circular like the rendered controller,
+                // with a modest 20% touch tolerance for comfortable use.
+                val inRadialArea = GridHunterPointerState.isInsideRadialArea(
+                    x = screenX.toFloat(),
+                    y = uiY,
+                    centerX = radialCenter.first,
+                    centerY = radialCenter.second,
+                    hitRadius = radialRadius * 1.2f,
+                )
                 if (!pointerState.down(pointer, screenX.toFloat(), screenY.toFloat(), inRadialArea, uiY)) return true
                 return true
             }
