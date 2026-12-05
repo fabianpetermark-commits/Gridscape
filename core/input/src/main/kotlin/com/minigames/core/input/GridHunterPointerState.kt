@@ -3,6 +3,8 @@ package com.minigames.core.input
 /** GL-independent state for one active pointer and its optional radial drag. */
 class GridHunterPointerState {
     companion object {
+        private const val NO_POINTER = -1
+
         /**
          * Circular hit test in UI coordinates (origin at bottom-left).
          * A slightly enlarged radius can be supplied for touch accessibility.
@@ -79,5 +81,4 @@ class GridHunterPointerState {
         radialEndY = 0f
     }
 
-    private companion object { const val NO_POINTER = -1 }
 }
