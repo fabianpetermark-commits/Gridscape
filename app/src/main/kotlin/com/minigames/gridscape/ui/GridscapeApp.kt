@@ -68,8 +68,6 @@ import com.minigames.core.models.GameId
 import com.minigames.core.models.GameStats
 import com.minigames.core.rendering.LocalMiniGamesColors
 import com.minigames.core.storage.MiniGamesStorage
-import com.minigames.core.storage.RadialControllerSide
-import com.minigames.core.storage.RadialControllerSize
 import com.minigames.core.storage.UserSettings
 import com.minigames.games.gridhunter.logic.GridHunterMeta
 import com.minigames.gridscape.libgdx.GridHunterLibGdxActivity
@@ -137,15 +135,6 @@ fun GridscapeApp(
                     },
                     onShowHintsChanged = { enabled ->
                         scope.launch { storage.settingsRepository.setShowControlHints(enabled) }
-                    },
-                    onRadialSideSelected = { side ->
-                        scope.launch { storage.settingsRepository.setRadialControllerSide(side) }
-                    },
-                    onRadialSizeSelected = { size ->
-                        scope.launch { storage.settingsRepository.setRadialControllerSize(size) }
-                    },
-                    onRadialOpacityChanged = { opacity ->
-                        scope.launch { storage.settingsRepository.setRadialControllerOpacity(opacity) }
                     },
                     onBack = { route = AppRoute.MainMenu },
                 )
@@ -549,9 +538,6 @@ private fun SettingsScreen(
     onControlModeSelected: (ControlMode) -> Unit,
     onHapticsChanged: (Boolean) -> Unit,
     onShowHintsChanged: (Boolean) -> Unit,
-    onRadialSideSelected: (RadialControllerSide) -> Unit,
-    onRadialSizeSelected: (RadialControllerSize) -> Unit,
-    onRadialOpacityChanged: (Float) -> Unit,
     onBack: () -> Unit,
 ) {
     val colors = LocalMiniGamesColors.current
@@ -636,51 +622,6 @@ private fun SettingsScreen(
                 modifier = Modifier.padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Text("RADIAL CONTROLLER", color = colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Text("POSITION", color = colors.textSecondary, fontSize = 11.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RadialControllerSide.entries.forEach { side ->
-                        val selected = settings.radialControllerSide == side
-                        FilterChip(
-                            selected = selected,
-                            onClick = { onRadialSideSelected(side) },
-                            label = { Text(if (side == RadialControllerSide.LEFT) "LEFT" else "RIGHT") },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = colors.playerCyan,
-                                selectedLabelColor = colors.background,
-                                containerColor = colors.surfaceElevated,
-                                labelColor = colors.textSecondary,
-                            ),
-                        )
-                    }
-                }
-                Text("SIZE", color = colors.textSecondary, fontSize = 11.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RadialControllerSize.entries.forEach { size ->
-                        val selected = settings.radialControllerSize == size
-                        FilterChip(
-                            selected = selected,
-                            onClick = { onRadialSizeSelected(size) },
-                            label = { Text(size.name) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = colors.playerCyan,
-                                selectedLabelColor = colors.background,
-                                containerColor = colors.surfaceElevated,
-                                labelColor = colors.textSecondary,
-                            ),
-                        )
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("OPACITY", color = colors.textSecondary, fontSize = 11.sp)
-                    Text("${(settings.radialControllerOpacity * 100).toInt()}%", color = colors.playerCyan, fontSize = 12.sp)
-                }
-                Slider(
-                    value = settings.radialControllerOpacity.coerceIn(0.25f, 1f),
-                    onValueChange = onRadialOpacityChanged,
-                    valueRange = 0.25f..1f,
-                    steps = 14,
-                )
                 SettingsToggleRow(
                     title = "Haptic Feedback",
                     subtitle = "Vibrate on directional steps and game over",

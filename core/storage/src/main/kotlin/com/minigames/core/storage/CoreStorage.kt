@@ -23,16 +23,11 @@ import kotlinx.coroutines.flow.update
 // 1. User Settings Model & Repository
 // ============================================================================
 
-enum class RadialControllerSide { LEFT, RIGHT }
-enum class RadialControllerSize(val radiusScale: Float) { SMALL(0.82f), MEDIUM(1f), LARGE(1.18f) }
 
 data class UserSettings(
     val controlMode: ControlMode = ControlMode.HYBRID,
     val hapticsEnabled: Boolean = true,
     val showControlHints: Boolean = true,
-    val radialControllerSide: RadialControllerSide = RadialControllerSide.RIGHT,
-    val radialControllerSize: RadialControllerSize = RadialControllerSize.MEDIUM,
-    val radialControllerOpacity: Float = 0.75f,
 )
 
 interface SettingsRepository {
@@ -40,9 +35,6 @@ interface SettingsRepository {
     suspend fun setControlMode(mode: ControlMode)
     suspend fun setHapticsEnabled(enabled: Boolean)
     suspend fun setShowControlHints(enabled: Boolean)
-    suspend fun setRadialControllerSide(side: RadialControllerSide)
-    suspend fun setRadialControllerSize(size: RadialControllerSize)
-    suspend fun setRadialControllerOpacity(opacity: Float)
 }
 
 // ============================================================================
@@ -80,9 +72,6 @@ class DataStoreSettingsRepository(
         val CONTROL_MODE = stringPreferencesKey("settings_control_mode")
         val HAPTICS_ENABLED = booleanPreferencesKey("settings_haptics_enabled")
         val SHOW_CONTROL_HINTS = booleanPreferencesKey("settings_show_control_hints")
-        val RADIAL_SIDE = stringPreferencesKey("settings_radial_side")
-        val RADIAL_SIZE = stringPreferencesKey("settings_radial_size")
-        val RADIAL_OPACITY = intPreferencesKey("settings_radial_opacity_percent")
     }
 
     override val settings: Flow<UserSettings> = dataStore.data.map { prefs ->
@@ -95,13 +84,6 @@ class DataStoreSettingsRepository(
             controlMode = parsedMode,
             hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
             showControlHints = prefs[Keys.SHOW_CONTROL_HINTS] ?: true,
-            radialControllerSide = prefs[Keys.RADIAL_SIDE]?.let { raw ->
-                runCatching { RadialControllerSide.valueOf(raw) }.getOrNull()
-            } ?: RadialControllerSide.RIGHT,
-            radialControllerSize = prefs[Keys.RADIAL_SIZE]?.let { raw ->
-                runCatching { RadialControllerSize.valueOf(raw) }.getOrNull()
-            } ?: RadialControllerSize.MEDIUM,
-            radialControllerOpacity = ((prefs[Keys.RADIAL_OPACITY] ?: 75).coerceIn(25, 100)) / 100f,
         )
     }
 
@@ -123,19 +105,6 @@ class DataStoreSettingsRepository(
         }
     }
 
-    override suspend fun setRadialControllerSide(side: RadialControllerSide) {
-        dataStore.edit { prefs -> prefs[Keys.RADIAL_SIDE] = side.name }
-    }
-
-    override suspend fun setRadialControllerSize(size: RadialControllerSize) {
-        dataStore.edit { prefs -> prefs[Keys.RADIAL_SIZE] = size.name }
-    }
-
-    override suspend fun setRadialControllerOpacity(opacity: Float) {
-        dataStore.edit { prefs ->
-            prefs[Keys.RADIAL_OPACITY] = (opacity.coerceIn(0.25f, 1f) * 100).toInt()
-        }
-    }
 }
 
 class DataStoreStatsRepository(
@@ -236,17 +205,6 @@ class InMemorySettingsRepository(
         _settings.update { it.copy(showControlHints = enabled) }
     }
 
-    override suspend fun setRadialControllerSide(side: RadialControllerSide) {
-        _settings.update { it.copy(radialControllerSide = side) }
-    }
-
-    override suspend fun setRadialControllerSize(size: RadialControllerSize) {
-        _settings.update { it.copy(radialControllerSize = size) }
-    }
-
-    override suspend fun setRadialControllerOpacity(opacity: Float) {
-        _settings.update { it.copy(radialControllerOpacity = opacity.coerceIn(0.25f, 1f)) }
-    }
 }
 
 class InMemoryStatsRepository : StatsRepository {
