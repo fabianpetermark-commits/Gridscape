@@ -529,8 +529,14 @@ private class GridHunterPrototypeScreen(
         x >= bounds.x && x <= bounds.x + bounds.width &&
             y >= bounds.y && y <= bounds.y + bounds.height
 
+    private fun enableShapeBlending() {
+        Gdx.gl.glEnable(GL20.GL_BLEND)
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
+    }
+
     private fun drawButtonLabel(label: String, bounds: UiBounds, color: Color) {
         shapes.projectionMatrix = uiCamera.combined
+        enableShapeBlending()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         shapes.color = color.cpy().also { it.a = 0.18f }
         shapes.rect(bounds.x, bounds.y, bounds.width, bounds.height)
@@ -552,13 +558,15 @@ private class GridHunterPrototypeScreen(
         val safeWidth = (safeRight - safeLeft).coerceAtLeast(184f * uiScale)
         val safeHeight = (safeTop - safeBottom).coerceAtLeast(184f * uiScale)
         val panelWidth = minOf(safeWidth, 300f * uiScale)
-        val desiredPanelHeight = (if (phase == GamePhase.PAUSED) 232f else 184f) * uiScale
+        // Leave room for the title/subtitle and keep every action inside the panel.
+        val desiredPanelHeight = (if (phase == GamePhase.PAUSED) 280f else 230f) * uiScale
         val panelHeight = minOf(safeHeight, desiredPanelHeight)
         val (dialogCenterX, dialogCenterY) = dialogCenter()
         val panelX = dialogCenterX - panelWidth / 2f
         val panelY = dialogCenterY - panelHeight / 2f
         val compactDialog = panelHeight < desiredPanelHeight || panelWidth < 240f * uiScale
         shapes.projectionMatrix = uiCamera.combined
+        enableShapeBlending()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         shapes.color = Color(0.008f, 0.016f, 0.03f, 0.94f)
         shapes.rect(panelX, panelY, panelWidth, panelHeight)
