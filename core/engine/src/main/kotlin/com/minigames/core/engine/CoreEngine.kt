@@ -75,7 +75,8 @@ private const val NO_TICK = -1L
 /**
  * Lifecycle-aware session coordinator.
  *
- * KEY FIX: [lastTickMillis] is an [AtomicLong] read and written OUTSIDE [_state.update].
+ * Session mutations are serialized so lifecycle transitions cannot race with a clock tick.
+ * [lastTickMillis] is an [AtomicLong] read and written OUTSIDE [_state.update].
  * The update lambda is retriable on CAS conflict — mutating external state inside it
  * caused the classic "delta = 0 every tick" bug where onTick was never called with a
  * non-zero delta, so enemies never moved.
@@ -92,48 +93,47 @@ class GameSession<S : GameState, C, Config>(
 
     private val lastTickMillis = AtomicLong(NO_TICK)
 
+    @Synchronized
     fun reset(config: Config, seed: Long = System.nanoTime()) {
         lastTickMillis.set(NO_TICK)
         _state.value = engine.createInitialState(config, seed)
     }
 
+    @Synchronized
     fun start() {
-        _state.update { current ->
-            if (current.phase == GamePhase.READY) {
-                lastTickMillis.set(timeSource.nowMillis())
-                engine.start(current)
-            } else {
-                current
-            }
+        val current = _state.value
+        if (current.phase == GamePhase.READY) {
+            // Skip the first clock tick after starting to avoid counting time
+            // spent between the user action and the first simulation frame.
+            lastTickMillis.set(NO_TICK)
+            _state.value = engine.start(current)
         }
     }
 
+    @Synchronized
     fun pause() {
-        _state.update { current ->
-            if (current.phase == GamePhase.PLAYING) {
-                lastTickMillis.set(NO_TICK)
-                engine.pause(current)
-            } else {
-                current
-            }
+        val current = _state.value
+        if (current.phase == GamePhase.PLAYING) {
+            lastTickMillis.set(NO_TICK)
+            _state.value = engine.pause(current)
         }
     }
 
+    @Synchronized
     fun resume() {
-        _state.update { current ->
-            if (current.phase == GamePhase.PAUSED) {
-                lastTickMillis.set(timeSource.nowMillis())
-                engine.resume(current)
-            } else {
-                current
-            }
+        val current = _state.value
+        if (current.phase == GamePhase.PAUSED) {
+            lastTickMillis.set(timeSource.nowMillis())
+            _state.value = engine.resume(current)
         }
     }
 
     fun onHostBackgrounded() { pause() }
 
+    @Synchronized
     fun onHostForegrounded() { lastTickMillis.set(NO_TICK) }
 
+    @Synchronized
     fun dispatchCommand(command: C) {
         _state.update { current ->
             if (current.phase == GamePhase.PLAYING) engine.onCommand(current, command) else current
@@ -142,9 +142,10 @@ class GameSession<S : GameState, C, Config>(
 
     /**
      * Advances the simulation by one clamped time step.
-     * [lastTickMillis] is read/written outside [_state.update] — the lambda never
-     * mutates external state and can safely retry without corrupting the clock.
+     * This method is synchronized with lifecycle transitions. The clock mutation
+     * stays outside [_state.update] because its lambda may be retried on CAS conflict.
      */
+    @Synchronized
     fun stepClock() {
         if (_state.value.phase != GamePhase.PLAYING) {
             lastTickMillis.set(NO_TICK)
