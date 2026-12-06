@@ -152,7 +152,7 @@ fun GridscapeApp(
             }
 
             AppRoute.Diagnostics -> {
-                DiagnosticsScreen(onBack = { route = AppRoute.MainMenu })
+                DiagnosticsScreen(settings = settings, onBack = { route = AppRoute.MainMenu })
             }
 
             AppRoute.DifficultySelect -> {
@@ -161,18 +161,6 @@ fun GridscapeApp(
                     statsByDifficulty = gridHunterStats,
                     onStartDifficulty = { difficulty ->
                         route = AppRoute.Playing(difficulty)
-                    },
-                    onStartLibGdxPrototype = { difficulty ->
-                        DiagnosticLog.info("LIBGDX TEST tapped; difficulty=$difficulty")
-                        context.startActivity(
-                            GridHunterLibGdxActivity.createIntent(
-                                context = context,
-                                difficulty = difficulty,
-                                side = settings.radialControllerSide,
-                                size = settings.radialControllerSize,
-                                opacity = settings.radialControllerOpacity,
-                            ),
-                        )
                     },
                     onStartProgressive = {
                         route = AppRoute.Playing(Difficulty.EASY, progressiveMode = true)
@@ -299,7 +287,7 @@ private fun MainMenuScreen(
 
 
 @Composable
-private fun DiagnosticsScreen(onBack: () -> Unit) {
+private fun DiagnosticsScreen(settings: UserSettings, onBack: () -> Unit) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val colors = LocalMiniGamesColors.current
@@ -322,10 +310,41 @@ private fun DiagnosticsScreen(onBack: () -> Unit) {
             Text("DIAGNOSZTIKA", color = colors.playerCyan, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         }
         Text(
-            "A napló az alkalmazásban marad. Indítsd el innen a LIBGDX TEST módot, majd ha visszalép vagy összeomlik, nyisd meg újra ezt az oldalt.",
+            "A napló az alkalmazásban marad.",
             color = colors.textSecondary,
             fontSize = 12.sp,
         )
+        Text(
+            "Kísérleti libGDX teszt (nem a végleges játék)",
+            color = colors.textSecondary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Difficulty.entries.forEach { difficulty ->
+                OutlinedButton(
+                    onClick = {
+                        DiagnosticLog.info("LIBGDX TEST tapped; difficulty=$difficulty")
+                        context.startActivity(
+                            GridHunterLibGdxActivity.createIntent(
+                                context = context,
+                                difficulty = difficulty,
+                                side = settings.radialControllerSide,
+                                size = settings.radialControllerSize,
+                                opacity = settings.radialControllerOpacity,
+                            ),
+                        )
+                    },
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                ) {
+                    Text(difficulty.name, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
                 logText = DiagnosticLog.read(context)
@@ -366,7 +385,6 @@ private fun DifficultySelectScreen(
     game: GameDescriptor,
     statsByDifficulty: Map<Difficulty, GameStats>,
     onStartDifficulty: (Difficulty) -> Unit,
-    onStartLibGdxPrototype: (Difficulty) -> Unit,
     onStartProgressive: () -> Unit,
     onResetStats: () -> Unit,
     onBack: () -> Unit,
@@ -515,18 +533,6 @@ private fun DifficultySelectScreen(
                                     fontSize = 10.sp,
                                     fontFamily = FontFamily.Monospace,
                                 )
-                                TextButton(
-                                    onClick = { onStartLibGdxPrototype(difficulty) },
-                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                                ) {
-                                    Text(
-                                        text = "LIBGDX TEST",
-                                        color = accent,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.7.sp,
-                                    )
-                                }
                             }
                         }
                     }
