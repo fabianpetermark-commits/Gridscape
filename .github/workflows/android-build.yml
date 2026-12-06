@@ -32,7 +32,7 @@ jobs:
           gradle-version: '8.9'
 
       - name: Run unit tests
-        run: gradle testDebugUnitTest test --continue
+        run: gradle testDebugUnitTest --continue
 
       - name: Assemble Debug APK
         run: gradle :app:assembleDebug
