@@ -172,6 +172,7 @@ class GameSessionTest {
         val clock = BlockingTimeSource(100L)
         val session = session(clock)
         session.start()
+        session.stepClock()
 
         clock.now = 110L
         clock.blockNextRead = true
