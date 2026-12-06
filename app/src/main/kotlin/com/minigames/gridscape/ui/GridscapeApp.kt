@@ -332,9 +332,7 @@ private fun DiagnosticsScreen(settings: UserSettings, onBack: () -> Unit) {
                             GridHunterLibGdxActivity.createIntent(
                                 context = context,
                                 difficulty = difficulty,
-                                side = settings.radialControllerSide,
-                                size = settings.radialControllerSize,
-                                opacity = settings.radialControllerOpacity,
+                                controlMode = settings.controlMode,
                             ),
                         )
                     },

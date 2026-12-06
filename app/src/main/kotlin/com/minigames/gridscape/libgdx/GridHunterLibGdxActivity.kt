@@ -6,9 +6,8 @@ import android.content.Intent
 import android.os.Bundle
 import com.badlogic.gdx.backends.android.AndroidApplication
 import com.badlogic.gdx.backends.android.AndroidApplicationConfiguration
+import com.minigames.core.input.ControlMode
 import com.minigames.core.models.Difficulty
-import com.minigames.core.storage.RadialControllerSide
-import com.minigames.core.storage.RadialControllerSize
 import com.minigames.gridscape.diagnostics.DiagnosticLog
 
 class GridHunterLibGdxActivity : AndroidApplication() {
@@ -17,21 +16,15 @@ class GridHunterLibGdxActivity : AndroidApplication() {
     private var initializationFailed = false
 
     companion object {
-        const val EXTRA_RADIAL_SIDE = "gridhunter.extra.RADIAL_SIDE"
-        const val EXTRA_RADIAL_SIZE = "gridhunter.extra.RADIAL_SIZE"
-        const val EXTRA_RADIAL_OPACITY = "gridhunter.extra.RADIAL_OPACITY"
+        const val EXTRA_CONTROL_MODE = "gridhunter.extra.CONTROL_MODE"
 
         fun createIntent(
             context: Context,
             difficulty: Difficulty,
-            side: RadialControllerSide,
-            size: RadialControllerSize,
-            opacity: Float,
+            controlMode: ControlMode,
         ): Intent = Intent(context, GridHunterLibGdxActivity::class.java)
             .putExtra(GridHunterLibGdxContract.EXTRA_DIFFICULTY, difficulty.name)
-            .putExtra(EXTRA_RADIAL_SIDE, side.name)
-            .putExtra(EXTRA_RADIAL_SIZE, size.name)
-            .putExtra(EXTRA_RADIAL_OPACITY, opacity.coerceIn(0.25f, 1f))
+            .putExtra(EXTRA_CONTROL_MODE, controlMode.name)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -48,18 +41,14 @@ class GridHunterLibGdxActivity : AndroidApplication() {
         val difficulty = rawDifficulty
             ?.let { requested -> Difficulty.entries.firstOrNull { it.name == requested } }
             ?: Difficulty.EASY
-        val radialSide = intent.getStringExtra(EXTRA_RADIAL_SIDE)
-            ?.let { raw -> runCatching { RadialControllerSide.valueOf(raw) }.getOrNull() }
-            ?: RadialControllerSide.RIGHT
-        val radialSize = intent.getStringExtra(EXTRA_RADIAL_SIZE)
-            ?.let { raw -> runCatching { RadialControllerSize.valueOf(raw) }.getOrNull() }
-            ?: RadialControllerSize.MEDIUM
-        val radialOpacity = intent.getFloatExtra(EXTRA_RADIAL_OPACITY, 0.75f).coerceIn(0.25f, 1f)
-        DiagnosticLog.info("LibGDX Activity: difficulty=$difficulty; radial=$radialSide/$radialSize/$radialOpacity")
+        val controlMode = intent.getStringExtra(EXTRA_CONTROL_MODE)
+            ?.let { raw -> runCatching { ControlMode.valueOf(raw) }.getOrNull() }
+            ?: ControlMode.HYBRID
+        DiagnosticLog.info("LibGDX Activity: difficulty=$difficulty; controlMode=$controlMode")
 
         try {
             DiagnosticLog.info("LibGDX Activity: calling initialize()")
-            initialize(GridHunterLibGdxGame(difficulty, radialSide, radialSize, radialOpacity) { finish() }, config)
+            initialize(GridHunterLibGdxGame(difficulty, controlMode) { finish() }, config)
             libGdxInitialized = true
             DiagnosticLog.info("LibGDX Activity: initialize() returned")
         } catch (failure: Throwable) {
