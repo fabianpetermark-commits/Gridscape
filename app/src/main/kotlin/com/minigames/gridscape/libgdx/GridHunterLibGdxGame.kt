@@ -448,7 +448,6 @@ private class GridHunterPrototypeScreen(
         batch.projectionMatrix = uiCamera.combined
         batch.begin()
         font.color = Color(0.72f, 0.92f, 1f, 0.9f * radialAlpha)
-        val controlScale = radialRadius / 104f
         font.data.setScale(1.15f * controlScale)
         font.draw(batch, "↑", cx - 5f * controlScale, cy + 72f * controlScale)
         font.draw(batch, "↓", cx - 5f * controlScale, cy - 60f * controlScale)
