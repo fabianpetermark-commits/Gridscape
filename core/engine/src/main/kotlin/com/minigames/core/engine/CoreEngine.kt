@@ -103,7 +103,9 @@ class GameSession<S : GameState, C, Config>(
     fun start() {
         val current = _state.value
         if (current.phase == GamePhase.READY) {
-            lastTickMillis.set(timeSource.nowMillis())
+            // Skip the first clock tick after starting to avoid counting time
+            // spent between the user action and the first simulation frame.
+            lastTickMillis.set(NO_TICK)
             _state.value = engine.start(current)
         }
     }
