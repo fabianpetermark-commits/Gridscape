@@ -15,4 +15,5 @@ object GridHunterLibGdxContract {
      * Value is the enum's [Enum.name] string.
      */
     const val EXTRA_DIFFICULTY = "com.minigames.gridscape.extra.GRID_HUNTER_DIFFICULTY"
+    const val EXTRA_CONTROL_MODE = "gridhunter.extra.CONTROL_MODE"
 }

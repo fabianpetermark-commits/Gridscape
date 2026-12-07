@@ -1,5 +1,6 @@
 package com.minigames.gridscape.libgdx
 
+import com.minigames.core.input.ControlMode
 import com.minigames.core.models.Difficulty
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -12,9 +13,9 @@ import org.junit.jupiter.api.Test
  * [android.content.Intent] or running on a device. They cover the same code path that
  * is exercised when the "LIBGDX TEST" button is tapped in production.
  *
- * The constant guard references [GridHunterLibGdxContract] (a plain Kotlin object) rather
- * than [GridHunterLibGdxActivity] directly, because the Activity extends AndroidApplication
- * and cannot be loaded on the JVM unit-test runner.
+ * The tests reference [GridHunterLibGdxContract] (a plain Kotlin object) rather than
+ * [GridHunterLibGdxActivity], because the Activity extends AndroidApplication and cannot
+ * be loaded on the JVM unit-test runner.
  *
  * Run with: ./gradlew :app:test
  */
@@ -104,6 +105,30 @@ class GridHunterIntentContractTest {
     // -------------------------------------------------------------------------
     // Constant guard: the extra key must not change between builds
     // -------------------------------------------------------------------------
+
+    @Test
+    fun `all control modes round-trip through the intent extra without loss`() {
+        for (mode in ControlMode.entries) {
+            assertEquals(mode, deserialiseControlMode(serialiseControlMode(mode)))
+        }
+    }
+
+    private fun serialiseControlMode(mode: ControlMode): String = mode.name
+
+    private fun deserialiseControlMode(raw: String?): ControlMode =
+        raw?.let { requested -> ControlMode.entries.firstOrNull { it.name == requested } }
+            ?: ControlMode.HYBRID
+
+    @Test
+    fun `missing or invalid control mode falls back to HYBRID`() {
+        assertEquals(ControlMode.HYBRID, deserialiseControlMode(null))
+        assertEquals(ControlMode.HYBRID, deserialiseControlMode("UNKNOWN"))
+    }
+
+    @Test
+    fun `EXTRA_CONTROL_MODE constant has the expected value`() {
+        assertEquals("gridhunter.extra.CONTROL_MODE", GridHunterLibGdxContract.EXTRA_CONTROL_MODE)
+    }
 
     @Test
     fun `EXTRA_DIFFICULTY constant has the expected fully-qualified value`() {
