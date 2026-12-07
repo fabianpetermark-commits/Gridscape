@@ -52,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
@@ -487,38 +488,42 @@ private fun DifficultySelectScreen(
                         val accent = difficultyAccentColor(difficulty)
 
                         Surface(
-                            color = accent.copy(alpha = 0.18f),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.2.dp, accent.copy(alpha = 0.9f)),
+                            color = accent.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, accent.copy(alpha = 0.82f)),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(184.dp)
+                                .height(118.dp)
                                 .clickable { onStartDifficulty(difficulty) },
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = 12.dp, vertical = 12.dp),
-                                verticalArrangement = Arrangement.SpaceBetween,
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+                                horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 Text(
                                     text = difficulty.name,
                                     color = accent,
-                                    fontSize = 15.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 1.1.sp,
+                                    letterSpacing = 1.sp,
+                                    textAlign = TextAlign.Center,
                                 )
                                 Text(
                                     text = gridHunterDifficultySummary(difficulty),
                                     color = colors.textPrimary,
-                                    fontSize = 11.sp,
-                                    lineHeight = 14.sp,
+                                    fontSize = 10.sp,
+                                    lineHeight = 12.sp,
+                                    textAlign = TextAlign.Center,
                                 )
                                 Text(
-                                    text = "PLAYED: ${stats.gamesPlayed}\nBEST: ${stats.bestCompletionTimeMs?.let { String.format(Locale.US, "%.2fs", it / 1000.0) } ?: "--"}",
-                                    color = colors.textPrimary,
-                                    fontSize = 10.sp,
+                                    text = "PLAYED ${stats.gamesPlayed}  ·  BEST ${stats.bestCompletionTimeMs?.let { String.format(Locale.US, "%.2fs", it / 1000.0) } ?: "--"}",
+                                    color = colors.textSecondary,
+                                    fontSize = 9.sp,
                                     fontFamily = FontFamily.Monospace,
+                                    textAlign = TextAlign.Center,
                                 )
                             }
                         }
