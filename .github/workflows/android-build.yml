@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   build:
-    name: Test & Assemble Debug APK
+    name: Test, Capture Screenshots & Assemble Debug APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -31,8 +31,8 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Run unit tests
-        run: gradle testDebugUnitTest test --continue
+      - name: Run unit and screenshot tests
+        run: gradle testDebugUnitTest test --continue -Proborazzi.test.record=true
 
       - name: Assemble Debug APK
         run: gradle :app:assembleDebug
@@ -43,4 +43,13 @@ jobs:
           name: gridscape-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload Compose screenshot artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gridscape-screenshots
+          path: app/build/outputs/roborazzi/**/*.png
+          if-no-files-found: warn
           retention-days: 30
