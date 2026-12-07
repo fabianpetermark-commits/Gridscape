@@ -123,8 +123,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
 
     testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.junit.jupiter)
     testImplementation(libs.junit4)
-    testImplementation(libs.junit.vintage.engine)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.compose.ui.test.junit4)
@@ -132,7 +132,7 @@ dependencies {
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
     testImplementation(libs.roborazzi.junit.rule)
-    testRuntimeOnly(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.vintage.engine)
     testRuntimeOnly(libs.junit.platform.launcher)
     debugImplementation(libs.compose.ui.test.manifest)
 }
