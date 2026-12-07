@@ -5,6 +5,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -70,6 +73,7 @@ import com.minigames.core.models.GameStats
 import com.minigames.core.rendering.LocalMiniGamesColors
 import com.minigames.core.storage.MiniGamesStorage
 import com.minigames.core.storage.UserSettings
+import com.minigames.games.gridhunter.logic.GridHunterConfig
 import com.minigames.games.gridhunter.logic.GridHunterMeta
 import com.minigames.gridscape.libgdx.GridHunterLibGdxActivity
 import com.minigames.gridscape.diagnostics.DiagnosticLog
@@ -368,6 +372,71 @@ private fun DiagnosticsScreen(settings: UserSettings, onBack: () -> Unit) {
     }
 }
 
+private val difficultyScreenBackground = Color(0xFF080B14)
+private val difficultyTextSecondary = Color(0xFF9AA7B8)
+private val difficultySubtitle = Color(0xFFB4BFCC)
+private val progressiveBackground = Color(0xFF082A35)
+private val progressiveAccent = Color(0xFF22E5F0)
+
+private const val PROGRESSIVE_EASY_LEVELS = 10
+private const val PROGRESSIVE_MEDIUM_LEVELS = 5
+private const val PROGRESSIVE_HARD_LEVELS = 20
+
+private data class DifficultyCardPalette(
+    val background: Color,
+    val border: Color,
+    val accent: Color,
+)
+
+private fun difficultyCardPalette(difficulty: Difficulty): DifficultyCardPalette =
+    when (difficulty) {
+        Difficulty.EASY -> DifficultyCardPalette(
+            background = Color(0xFF0B3A22),
+            border = Color(0xFF22C55E),
+            accent = Color(0xFF34E07A),
+        )
+        Difficulty.MEDIUM -> DifficultyCardPalette(
+            background = Color(0xFF073A47),
+            border = Color(0xFF22D3EE),
+            accent = Color(0xFF22E5F0),
+        )
+        Difficulty.HARD -> DifficultyCardPalette(
+            background = Color(0xFF3A2F0E),
+            border = Color(0xFFF5B800),
+            accent = Color(0xFFFFC619),
+        )
+        Difficulty.INSANE -> DifficultyCardPalette(
+            background = Color(0xFF3A1020),
+            border = Color(0xFFFF2D6B),
+            accent = Color(0xFFFF4D82),
+        )
+    }
+
+private fun difficultyHunterCount(difficulty: Difficulty): Int =
+    // Keep in sync with GridHunterLevelGenerator.buildEnemyRoles.
+    when (difficulty) {
+        Difficulty.EASY, Difficulty.MEDIUM -> 1
+        Difficulty.HARD, Difficulty.INSANE -> 2
+    }
+
+private fun difficultySpeedSegments(difficulty: Difficulty): Int {
+    val cfg = GridHunterConfig.forDifficulty(difficulty)
+    val interval = minOf(cfg.pursuerIntervalMs, cfg.interceptorIntervalMs)
+    return when {
+        interval >= 700L -> 2
+        interval >= 500L -> 3
+        else -> 4
+    }
+}
+
+private fun gridHunterDifficultySubtitle(difficulty: Difficulty): String = when (difficulty) {
+    Difficulty.EASY -> "Open 8×8 grid"
+    Difficulty.MEDIUM -> "Cuts off your escape path"
+    Difficulty.HARD -> "Coordinated pursuit and flank"
+    Difficulty.INSANE -> "Dynamic hunters, 5–10 obstacles"
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DifficultySelectScreen(
     game: GameDescriptor,
@@ -377,18 +446,17 @@ private fun DifficultySelectScreen(
     onResetStats: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val colors = LocalMiniGamesColors.current
     var showConfirmReset by remember { mutableStateOf(false) }
 
     if (showConfirmReset) {
         AlertDialog(
             onDismissRequest = { showConfirmReset = false },
-            containerColor = colors.surface,
-            title = { Text("Reset Statistics?", color = colors.textPrimary) },
+            containerColor = Color(0xFF0E1522),
+            title = { Text("Reset Statistics?", color = Color.White) },
             text = {
                 Text(
                     "Clear all records for ${game.title}?",
-                    color = colors.textSecondary,
+                    color = difficultySubtitle,
                 )
             },
             confirmButton = {
@@ -398,12 +466,12 @@ private fun DifficultySelectScreen(
                         onResetStats()
                     },
                 ) {
-                    Text("RESET", color = colors.enemyRed, fontWeight = FontWeight.Bold)
+                    Text("RESET", color = Color(0xFFFF4D82), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showConfirmReset = false }) {
-                    Text("CANCEL", color = colors.textSecondary)
+                    Text("CANCEL", color = difficultyTextSecondary)
                 }
             },
         )
@@ -412,10 +480,13 @@ private fun DifficultySelectScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .background(difficultyScreenBackground)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().height(48.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -423,113 +494,191 @@ private fun DifficultySelectScreen(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Back",
-                    tint = colors.textPrimary,
+                    modifier = Modifier.size(20.dp),
+                    tint = difficultyTextSecondary,
                 )
             }
 
             Text(
                 text = "CHOOSE DIFFICULTY",
-                color = colors.playerCyan,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.5.sp,
+                color = progressiveAccent,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 1.8.sp,
             )
 
             IconButton(onClick = { showConfirmReset = true }) {
                 Icon(
                     imageVector = Icons.Filled.DeleteOutline,
                     contentDescription = "Reset Stats",
-                    tint = colors.textSecondary,
+                    modifier = Modifier.size(20.dp),
+                    tint = difficultyTextSecondary,
                 )
             }
         }
 
-        Box(
-            modifier = Modifier.fillMaxWidth(),
-            contentAlignment = Alignment.Center,
+        Spacer(modifier = Modifier.height(3.dp))
+
+        Surface(
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onStartProgressive),
+            color = progressiveBackground,
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.5.dp, progressiveAccent),
         ) {
-            Surface(
-                color = colors.playerCyan.copy(alpha = 0.13f),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.4.dp, colors.playerCyan.copy(alpha = 0.9f)),
-                modifier = Modifier.width(166.dp).height(174.dp).clickable(onClick = onStartProgressive),
+            Column(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
             ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.SpaceBetween,
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                Text(
+                    text = "PROGRESSZÍV",
+                    color = progressiveAccent,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 1.2.sp,
+                )
+
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Text("PROGRESSZÍV", color = colors.playerCyan, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
+                    ProgressiveLevelChip("$PROGRESSIVE_EASY_LEVELS EASY")
+                    ProgressiveLevelSeparator()
+                    ProgressiveLevelChip("$PROGRESSIVE_MEDIUM_LEVELS MEDIUM")
+                    ProgressiveLevelSeparator()
+                    ProgressiveLevelChip("$PROGRESSIVE_HARD_LEVELS HARD")
+                    ProgressiveLevelSeparator()
+                    ProgressiveLevelChip("∞ INSANE")
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(progressiveAccent, RoundedCornerShape(10.dp))
+                        .padding(8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Text(
-                        text = "10 EASY\n5 MEDIUM\n20 HARD\nENDLESS INSANE",
-                        color = colors.textPrimary,
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp,
-                        fontFamily = FontFamily.Monospace,
+                        text = "START CHALLENGE",
+                        color = Color(0xFF06242B),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = 1.44.sp,
+                        textAlign = TextAlign.Center,
                     )
-                    Text("START CHALLENGE", color = colors.playerCyan, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        game.supportedDifficulties.forEach { difficulty ->
+            val stats = statsByDifficulty[difficulty] ?: GameStats()
+            val palette = difficultyCardPalette(difficulty)
 
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            game.supportedDifficulties.forEach { difficulty ->
-                val stats = statsByDifficulty[difficulty] ?: GameStats()
-                val accent = difficultyAccentColor(difficulty)
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
+            Surface(
+                modifier = Modifier.fillMaxWidth().clickable { onStartDifficulty(difficulty) },
+                color = palette.background,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.5.dp, palette.border),
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
                 ) {
-                    Surface(
-                        color = accent.copy(alpha = 0.14f),
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, accent.copy(alpha = 0.82f)),
-                        modifier = Modifier
-                            .width(300.dp)
-                            .height(78.dp)
-                            .clickable { onStartDifficulty(difficulty) },
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                        Text(
+                            text = difficulty.name,
+                            color = palette.accent,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            letterSpacing = 1.2.sp,
+                        )
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Text(
-                                text = difficulty.name,
-                                color = accent,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 1.sp,
-                                textAlign = TextAlign.Center,
+                                text = "HUNTERS",
+                                color = difficultyTextSecondary,
+                                fontSize = 11.sp,
                             )
-                            Text(
-                                text = gridHunterDifficultySummary(difficulty),
-                                color = colors.textPrimary,
-                                fontSize = 10.sp,
-                                lineHeight = 12.sp,
-                                textAlign = TextAlign.Center,
-                            )
-                            Text(
-                                text = "PLAYED ${stats.gamesPlayed}  ·  BEST ${stats.bestCompletionTimeMs?.let { String.format(Locale.US, "%.2fs", it / 1000.0) } ?: "--"}",
-                                color = colors.textSecondary,
-                                fontSize = 9.sp,
-                                fontFamily = FontFamily.Monospace,
-                                textAlign = TextAlign.Center,
-                            )
+                            repeat(difficultyHunterCount(difficulty)) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(9.dp)
+                                        .background(palette.accent, CircleShape),
+                                )
+                            }
                         }
+                    }
+
+                    Text(
+                        text = gridHunterDifficultySubtitle(difficulty),
+                        color = difficultySubtitle,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        modifier = Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 8.dp),
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            val filledSegments = difficultySpeedSegments(difficulty)
+                            repeat(4) { index ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = 16.dp, height = 5.dp)
+                                        .background(
+                                            color = palette.accent.copy(
+                                                alpha = if (index < filledSegments) 1f else 0.3f,
+                                            ),
+                                            shape = RoundedCornerShape(2.dp),
+                                        ),
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = "PLAYED ${stats.gamesPlayed} · BEST ${stats.bestCompletionTimeMs?.let { String.format(Locale.US, "%.2fs", it / 1000.0) } ?: "--"}",
+                            color = difficultyTextSecondary,
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                        )
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun ProgressiveLevelChip(label: String) {
+    Surface(
+        color = Color(0xFF0E4250),
+        shape = RoundedCornerShape(percent = 50),
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+            color = Color(0xFF7FF0F8),
+            fontSize = 11.sp,
+            letterSpacing = 0.44.sp,
+        )
+    }
+}
+
+@Composable
+private fun ProgressiveLevelSeparator() {
+    Text(
+        text = "›",
+        color = Color(0xFF4A7A85),
+        fontSize = 11.sp,
+    )
 }
 
 @Composable
