@@ -72,6 +72,7 @@ import com.minigames.core.storage.UserSettings
 import com.minigames.games.gridhunter.logic.GridHunterConfig
 import com.minigames.games.gridhunter.logic.GridHunterMeta
 import com.minigames.games.gridhunter.ui.GridHunterScreen
+import com.minigames.gridscape.libgdx.GridHunterLibGdxActivity
 import java.util.Locale
 import kotlinx.coroutines.launch
 
@@ -142,7 +143,13 @@ fun GridscapeApp(
                     game = GridHunterMeta.DESCRIPTOR,
                     statsByDifficulty = gridHunterStats,
                     onStartDifficulty = { difficulty ->
-                        route = AppRoute.Playing(difficulty)
+                        context.startActivity(
+                            GridHunterLibGdxActivity.createIntent(
+                                context = context,
+                                difficulty = difficulty,
+                                controlMode = settings.controlMode,
+                            ),
+                        )
                     },
                     onStartProgressive = {
                         route = AppRoute.Playing(Difficulty.EASY, progressiveMode = true)
