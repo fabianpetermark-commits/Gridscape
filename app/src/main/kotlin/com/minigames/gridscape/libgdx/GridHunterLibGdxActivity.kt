@@ -56,7 +56,7 @@ class GridHunterLibGdxActivity : AndroidApplication() {
             DiagnosticLog.error("LibGDX Activity: initialize() threw", failure)
             AlertDialog.Builder(this)
                 .setTitle("GridHunter indítási hiba")
-                .setMessage("${failure::class.java.name}: ${failure.message}\n\nA részletes napló a főmenü Diagnosztika pontjában található.")
+                .setMessage("${failure::class.java.name}: ${failure.message}\n\nA részletes hibanapló a készülék belső alkalmazástárhelyén kerül rögzítésre.")
                 .setPositiveButton("OK") { _, _ -> finish() }
                 .setCancelable(false)
                 .show()

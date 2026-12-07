@@ -47,12 +47,4 @@ class GridscapeScreenshotsTest {
 
         composeRule.onRoot().captureRoboImage()
     }
-
-    @Test
-    fun diagnosticsScreen() {
-        composeRule.onNodeWithText("DIAGNOSTIKA / HIBANAPLÓ").performClick()
-        composeRule.onNodeWithText("DIAGNOSZTIKA").assertExists()
-
-        composeRule.onRoot().captureRoboImage()
-    }
 }
