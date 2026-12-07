@@ -7,6 +7,9 @@ import com.badlogic.gdx.InputAdapter
 import com.badlogic.gdx.ScreenAdapter
 import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.graphics.GL20
+import com.badlogic.gdx.graphics.Pixmap
+import com.badlogic.gdx.graphics.Texture
+import com.badlogic.gdx.graphics.glutils.ShaderProgram
 import com.badlogic.gdx.graphics.OrthographicCamera
 import com.badlogic.gdx.graphics.g2d.BitmapFont
 import com.badlogic.gdx.graphics.g2d.SpriteBatch
@@ -34,6 +37,65 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private const val TAG = "GridHunterLibGdx"
+
+private const val ENERGY_VERTEX_SHADER = """
+attribute vec4 a_position;
+attribute vec4 a_color;
+attribute vec2 a_texCoord0;
+uniform mat4 u_projTrans;
+varying vec4 v_color;
+varying vec2 v_texCoords;
+void main() {
+    v_color = a_color;
+    v_texCoords = a_texCoord0;
+    gl_Position = u_projTrans * a_position;
+}
+"""
+
+private const val ENERGY_FRAGMENT_SHADER = """
+#ifdef GL_ES
+precision mediump float;
+#endif
+uniform sampler2D u_texture;
+uniform float u_time;
+uniform float u_style;
+uniform vec4 u_energyColor;
+varying vec4 v_color;
+varying vec2 v_texCoords;
+
+void main() {
+    vec2 uv = v_texCoords;
+    vec2 p = (uv - 0.5) * 2.0;
+    float radius = length(p);
+    float angle = atan(p.y, p.x);
+
+    float speed = u_style < 0.5 ? 1.0 : (u_style < 1.5 ? 1.65 : 2.35);
+    float frequency = u_style < 0.5 ? 1.0 : (u_style < 1.5 ? 1.45 : 2.0);
+
+    float flowA = sin((uv.x * 5.0 + uv.y * 3.2) * 6.0 * frequency + u_time * speed * 1.7);
+    float flowB = cos((uv.x * 3.8 - uv.y * 6.1) * 5.0 * frequency - u_time * speed * 1.25);
+    float spiral = sin(radius * 19.0 * frequency - angle * (u_style < 0.5 ? 2.0 : 4.0) - u_time * speed * 2.4);
+    float turbulence = flowA * 0.34 + flowB * 0.31 + spiral * 0.35;
+
+    float bands = 0.5 + 0.5 * sin(turbulence * 5.5 + radius * 8.0 - u_time * speed);
+    float wisps = smoothstep(0.38, 0.88, bands);
+    float core = exp(-radius * radius * (u_style < 0.5 ? 3.8 : 2.6));
+    float energy = clamp(0.22 + wisps * 0.62 + core * 0.38, 0.0, 1.0);
+
+    if (u_style > 1.5) {
+        float sparks = pow(max(0.0, sin((uv.x * 13.0 + uv.y * 9.0) * 8.0 - u_time * 7.0)), 9.0);
+        energy = clamp(energy + sparks * 0.55, 0.0, 1.0);
+    }
+
+    float edge = 1.0 - smoothstep(0.88, 1.0, max(abs(p.x), abs(p.y)));
+    float alpha = energy * edge;
+    vec3 base = u_energyColor.rgb;
+    vec3 bright = mix(base * 0.48, vec3(1.0), clamp(core * 0.55 + wisps * 0.35, 0.0, 0.85));
+    vec3 color = mix(base, bright, clamp(0.25 + wisps * 0.55 + core * 0.2, 0.0, 1.0));
+    gl_FragColor = vec4(color, alpha) * texture2D(u_texture, uv) * v_color;
+}
+"""
+
 
 class GridHunterLibGdxGame(
     private val difficulty: Difficulty,
@@ -87,6 +149,9 @@ private class GridHunterPrototypeScreen(
     private lateinit var shapes: ShapeRenderer
     private lateinit var batch: SpriteBatch
     private lateinit var font: BitmapFont
+    private lateinit var energyTexture: Texture
+    private var energyShader: ShaderProgram? = null
+    private var animationTime = 0f
 
     // Colours are plain data; they are safe to create here.
     private val background = Color(0.035f, 0.047f, 0.078f, 1f)
@@ -129,6 +194,20 @@ private class GridHunterPrototypeScreen(
         batch = SpriteBatch()
         DiagnosticLog.info("GL init: creating BitmapFont")
         font = BitmapFont()
+        DiagnosticLog.info("GL init: creating energy texture and shader")
+        val pixel = Pixmap(1, 1, Pixmap.Format.RGBA8888)
+        pixel.setColor(Color.WHITE)
+        pixel.fill()
+        energyTexture = Texture(pixel)
+        pixel.dispose()
+        val compiledEnergyShader = ShaderProgram(ENERGY_VERTEX_SHADER, ENERGY_FRAGMENT_SHADER)
+        if (compiledEnergyShader.isCompiled) {
+            energyShader = compiledEnergyShader
+        } else {
+            DiagnosticLog.error("Energy shader compilation failed: ${compiledEnergyShader.log}")
+            compiledEnergyShader.dispose()
+            energyShader = null
+        }
         DiagnosticLog.info("GL init: all rendering resources created")
 
         // Start coroutines that keep the state snapshot current and drive the
@@ -252,6 +331,7 @@ private class GridHunterPrototypeScreen(
             DiagnosticLog.info("First render frame entered; delta=$delta")
         }
         val snapshot = state ?: return
+        animationTime += delta.coerceAtLeast(0f)
         updateDpadMovement(delta)
         Gdx.gl.glEnable(GL20.GL_BLEND)
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
@@ -276,10 +356,6 @@ private class GridHunterPrototypeScreen(
         shapes.rect(boardLeft, boardBottom, boardWidth, boardHeight)
         snapshot.obstacles.forEach { drawCell(it, obstacle, 0.1f, snapshot.bounds.height) }
         drawCell(snapshot.exitPosition, green, 0.18f, snapshot.bounds.height)
-        snapshot.enemies.forEach { enemy ->
-            drawCell(enemy.position, if (enemy.role == EnemyRole.INTERCEPTOR) amber else red, 0.17f, snapshot.bounds.height)
-        }
-        drawCell(snapshot.player.position, cyan, 0.17f, snapshot.bounds.height)
         shapes.end()
 
         shapes.begin(ShapeRenderer.ShapeType.Line)
@@ -295,6 +371,8 @@ private class GridHunterPrototypeScreen(
         shapes.color = cyan
         shapes.rect(boardLeft, boardBottom, boardWidth, boardHeight)
         shapes.end()
+
+        drawEnergyEntities(snapshot)
 
         batch.projectionMatrix = uiCamera.combined
         batch.begin()
@@ -420,6 +498,52 @@ private class GridHunterPrototypeScreen(
             }
         }
         shapes.end()
+    }
+
+    private fun drawEnergyEntities(snapshot: GridHunterState) {
+        val shader = energyShader
+        if (shader == null) {
+            shapes.projectionMatrix = camera.combined
+            shapes.begin(ShapeRenderer.ShapeType.Filled)
+            snapshot.enemies.forEach { enemy ->
+                drawCell(enemy.position, red, 0.17f, snapshot.bounds.height)
+            }
+            drawCell(snapshot.player.position, cyan, 0.17f, snapshot.bounds.height)
+            shapes.end()
+            return
+        }
+
+        batch.projectionMatrix = camera.combined
+        batch.setShader(shader)
+        batch.setColor(Color.WHITE)
+        batch.begin()
+        shader.setUniformf("u_time", animationTime)
+        shader.setUniformi("u_texture", 0)
+
+        fun drawEntity(point: GridPoint, color: Color, style: Float) {
+            if (point.x < 0 || point.y !in 0 until snapshot.bounds.height) return
+            val inset = cell * 0.17f
+            val x = boardLeft + point.x * cell + inset
+            val y = boardBottom + ((snapshot.bounds.height - point.y - 1) * cell) + inset
+            shader.setUniformf("u_energyColor", color)
+            shader.setUniformf("u_style", style)
+            batch.draw(energyTexture, x, y, cell - inset * 2f, cell - inset * 2f)
+            batch.flush()
+        }
+
+        drawEntity(snapshot.player.position, Color(0.12f, 0.88f, 1f, 1f), 0f)
+        snapshot.enemies.forEach { enemy ->
+            val style = if (enemy.role == EnemyRole.INTERCEPTOR) 2f else 1f
+            val enemyColor = if (enemy.role == EnemyRole.INTERCEPTOR) {
+                Color(1f, 0.19f, 0.12f, 1f)
+            } else {
+                Color(1f, 0.055f, 0.22f, 1f)
+            }
+            drawEntity(enemy.position, enemyColor, style)
+        }
+        batch.end()
+        batch.setShader(null)
+        batch.setColor(Color.WHITE)
     }
 
     private fun gameConfig() = GridHunterConfig.forDifficulty(difficulty)
@@ -632,5 +756,8 @@ private class GridHunterPrototypeScreen(
         if (::shapes.isInitialized) shapes.dispose()
         if (::batch.isInitialized) batch.dispose()
         if (::font.isInitialized) font.dispose()
+        if (::energyTexture.isInitialized) energyTexture.dispose()
+        energyShader?.dispose()
+        energyShader = null
     }
 }
