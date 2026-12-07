@@ -478,58 +478,53 @@ private fun DifficultySelectScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            game.supportedDifficulties.chunked(2).forEach { difficultyRow ->
+            game.supportedDifficulties.forEach { difficulty ->
+                val stats = statsByDifficulty[difficulty] ?: GameStats()
+                val accent = difficultyAccentColor(difficulty)
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.Center,
                 ) {
-                    difficultyRow.forEach { difficulty ->
-                        val stats = statsByDifficulty[difficulty] ?: GameStats()
-                        val accent = difficultyAccentColor(difficulty)
-
-                        Surface(
-                            color = accent.copy(alpha = 0.14f),
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, accent.copy(alpha = 0.82f)),
+                    Surface(
+                        color = accent.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, accent.copy(alpha = 0.82f)),
+                        modifier = Modifier
+                            .width(300.dp)
+                            .height(78.dp)
+                            .clickable { onStartDifficulty(difficulty) },
+                    ) {
+                        Column(
                             modifier = Modifier
-                                .weight(1f)
-                                .height(118.dp)
-                                .clickable { onStartDifficulty(difficulty) },
+                                .fillMaxSize()
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+                            horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Text(
-                                    text = difficulty.name,
-                                    color = accent,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 1.sp,
-                                    textAlign = TextAlign.Center,
-                                )
-                                Text(
-                                    text = gridHunterDifficultySummary(difficulty),
-                                    color = colors.textPrimary,
-                                    fontSize = 10.sp,
-                                    lineHeight = 12.sp,
-                                    textAlign = TextAlign.Center,
-                                )
-                                Text(
-                                    text = "PLAYED ${stats.gamesPlayed}  ·  BEST ${stats.bestCompletionTimeMs?.let { String.format(Locale.US, "%.2fs", it / 1000.0) } ?: "--"}",
-                                    color = colors.textSecondary,
-                                    fontSize = 9.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
+                            Text(
+                                text = difficulty.name,
+                                color = accent,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 1.sp,
+                                textAlign = TextAlign.Center,
+                            )
+                            Text(
+                                text = gridHunterDifficultySummary(difficulty),
+                                color = colors.textPrimary,
+                                fontSize = 10.sp,
+                                lineHeight = 12.sp,
+                                textAlign = TextAlign.Center,
+                            )
+                            Text(
+                                text = "PLAYED ${stats.gamesPlayed}  ·  BEST ${stats.bestCompletionTimeMs?.let { String.format(Locale.US, "%.2fs", it / 1000.0) } ?: "--"}",
+                                color = colors.textSecondary,
+                                fontSize = 9.sp,
+                                fontFamily = FontFamily.Monospace,
+                                textAlign = TextAlign.Center,
+                            )
                         }
-                    }
-                    if (difficultyRow.size == 1) {
-                        Spacer(modifier = Modifier.weight(1f))
                     }
                 }
             }
