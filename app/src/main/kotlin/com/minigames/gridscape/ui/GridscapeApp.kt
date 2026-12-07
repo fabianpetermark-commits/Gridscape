@@ -101,6 +101,7 @@ fun GridscapeApp(
     BackHandler(enabled = route != AppRoute.MainMenu) {
         route = when (route) {
             AppRoute.MainMenu -> AppRoute.MainMenu
+            AppRoute.Settings, AppRoute.DifficultySelect -> AppRoute.MainMenu
             is AppRoute.Playing -> AppRoute.DifficultySelect
         }
     }
