@@ -200,12 +200,13 @@ private class GridHunterPrototypeScreen(
         pixel.fill()
         energyTexture = Texture(pixel)
         pixel.dispose()
-        energyShader = ShaderProgram(ENERGY_VERTEX_SHADER, ENERGY_FRAGMENT_SHADER).also { shader ->
-            if (!shader.isCompiled) {
-                DiagnosticLog.error("Energy shader compilation failed: ${shader.log}")
-                shader.dispose()
-                energyShader = null
-            }
+        val compiledEnergyShader = ShaderProgram(ENERGY_VERTEX_SHADER, ENERGY_FRAGMENT_SHADER)
+        if (compiledEnergyShader.isCompiled) {
+            energyShader = compiledEnergyShader
+        } else {
+            DiagnosticLog.error("Energy shader compilation failed: ${compiledEnergyShader.log}")
+            compiledEnergyShader.dispose()
+            energyShader = null
         }
         DiagnosticLog.info("GL init: all rendering resources created")
 
