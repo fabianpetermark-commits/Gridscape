@@ -502,10 +502,13 @@ private class GridHunterPrototypeScreen(
     private fun drawEnergyEntities(snapshot: GridHunterState) {
         val shader = energyShader
         if (shader == null) {
+            shapes.projectionMatrix = camera.combined
+            shapes.begin(ShapeRenderer.ShapeType.Filled)
             snapshot.enemies.forEach { enemy ->
                 drawCell(enemy.position, red, 0.17f, snapshot.bounds.height)
             }
             drawCell(snapshot.player.position, cyan, 0.17f, snapshot.bounds.height)
+            shapes.end()
             return
         }
 
